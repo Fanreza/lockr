@@ -133,7 +133,14 @@ export class SignetApp {
   checkPolicy(policyId: string, action: { to?: string; amountUgnot?: number; spentSoFarUgnot?: number; currentHeight?: number }): PolicyEvaluation;
   loginWithHandle(handle: string): Promise<ReturnType<SignetApp["getState"]>>;
   logout(): void;
+  registerPasskey(params: { handle: string; rpName?: string; rpId?: string }): Promise<{ handle: string; credentialIdHex: string; pubKeyHex: string }>;
+  prepareTransfer(params: { handle: string; to: string; amountUgnot: number; memo?: string; policyId?: string }): Promise<{ handle: string; to: string; amountUgnot: number; memo: string; challengeHex: string }>;
+  prepareBatchTransfer(params: { handle: string; recipients: string[] | string; amountsUgnot: number[] | string; memo?: string }): Promise<{ handle: string; recipientsCSV: string; amountsCSV: string; memo: string; challengeHex: string }>;
+  prepareGuardiansUpdate(params: { handle: string; guardians: string[] | string }): Promise<{ handle: string; guardiansCSV: string; challengeHex: string }>;
 }
+
+export function signWebhookPayload(payload: unknown, secret: string): Promise<string>;
+export function verifyWebhookSignature(payload: unknown, signatureHex: string, secret: string): Promise<boolean>;
 
 export class SignetServerClient {
   appId: string;
@@ -149,4 +156,6 @@ export class SignetServerClient {
     policyId?: string;
     expiryHeight: number;
   }): Promise<{ appId: string; accountId: string; keyId: string; policy: SignetPolicy; challengeHex: string }>;
+  prepareRevokeSession(params: { accountId: string; keyId: string }): Promise<{ appId: string; accountId: string; keyId: string; challengeHex: string }>;
+  verifyWebhook(payload: unknown, signatureHex: string): Promise<boolean>;
 }

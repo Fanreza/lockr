@@ -7,6 +7,7 @@ export interface PolicyRule {
 }
 
 export interface ConsoleApp {
+  dbId?: string;
   id: string;
   secret: string;
   name: string;

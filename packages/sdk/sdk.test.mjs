@@ -6,6 +6,8 @@ import {
   SignetServerClient,
   createPolicy,
   evaluatePolicy,
+  signWebhookPayload,
+  verifyWebhookSignature,
   extractP256PublicKeyFromSPKI,
   buildAdenaContractMessage,
   buildGnokeyCallArgs,
@@ -103,4 +105,23 @@ test("SignetApp, PolicyEngine, and SignetServerClient enforce guardrails and man
   srv.attachPolicy(pol);
   const w = await srv.getWallet("alice");
   assert.equal(w.id, "alice");
+
+  // Policy enforcement on prepareTransfer
+  await assert.rejects(
+    () => app.prepareTransfer({ handle: "alice", to: "g1blocked", amountUgnot: 100_000, policyId: "pol_agent_cap" }),
+    /Policy blocked transfer/
+  );
+  const txPrep = await app.prepareTransfer({
+    handle: "alice",
+    to: "g1allowed",
+    amountUgnot: 500_000,
+    policyId: "pol_agent_cap",
+  });
+  assert.match(txPrep.challengeHex, /^[0-9a-f]{64}$/);
+
+  // HMAC-SHA256 webhook verification (constant-time)
+  const payload = { event: "wallet.created", handle: "alice" };
+  const sig = await signWebhookPayload(payload, "sec_test_123");
+  assert.equal(await srv.verifyWebhook(payload, sig), true);
+  assert.equal(await verifyWebhookSignature(payload, "00".repeat(32), "sec_test_123"), false);
 });

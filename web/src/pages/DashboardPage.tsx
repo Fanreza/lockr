@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { Skeleton } from "skullet/react";
 import {
   LayoutDashboard,
   Palette,
@@ -13,6 +14,7 @@ import {
   Fingerprint,
   Mail,
   LogOut,
+  RefreshCw,
 } from "lucide-react";
 import { BrandMark } from "@/components/BrandMark";
 import {
@@ -21,6 +23,14 @@ import {
   getActiveApp,
   randId,
 } from "@/lib/store";
+import {
+  cloudClient,
+  createCloudApp,
+  fetchCloudStore,
+  generateSecureSecret,
+  isCloudConfigured,
+  rotateCloudAppSecret,
+} from "@/lib/supabase";
 
 type ViewKey = "overview" | "branding" | "policies" | "agents" | "billing";
 
@@ -60,8 +70,12 @@ export function DashboardPage({
   navigate: (path: string) => void;
 }) {
   const [session, setSession] = useState<ConsoleSession | null>(() => loadSession());
+  const [cloudUserId, setCloudUserId] = useState<string | null>(null);
+  const [loadingWorkspace, setLoadingWorkspace] = useState(false);
+  const [revealedSecret, setRevealedSecret] = useState<string | null>(null);
   const [emailInput, setEmailInput] = useState("");
   const [authErr, setAuthErr] = useState("");
+  const [authInfo, setAuthInfo] = useState("");
   const [view, setView] = useState<ViewKey>("overview");
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [polName, setPolName] = useState("AI Agent Daily Limit");
@@ -75,8 +89,31 @@ export function DashboardPage({
 
   const app = getActiveApp(store);
 
+  useEffect(() => {
+    if (!cloudClient) return;
+    let active = true;
+    (async () => {
+      const { data } = await cloudClient.auth.getSession();
+      const user = data.session?.user;
+      if (!active || !user) return;
+      setCloudUserId(user.id);
+      saveSession({ method: "email", identifier: user.email || "Developer" });
+      setLoadingWorkspace(true);
+      const remote = await fetchCloudStore(user.id);
+      if (active && remote) updateStore(remote);
+      if (active) setLoadingWorkspace(false);
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const saveSession = (next: ConsoleSession | null) => {
     setSession(next);
+    if (!next && cloudClient) {
+      cloudClient.auth.signOut().catch(() => {});
+      setCloudUserId(null);
+    }
     try {
       if (next) localStorage.setItem(AUTH_KEY, JSON.stringify(next));
       else localStorage.removeItem(AUTH_KEY);
@@ -109,7 +146,7 @@ export function DashboardPage({
     }
   };
 
-  const loginWithEmail = (e: React.FormEvent) => {
+  const loginWithEmail = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleaned = emailInput.trim();
     if (!cleaned || !cleaned.includes("@")) {
@@ -117,6 +154,19 @@ export function DashboardPage({
       return;
     }
     setAuthErr("");
+    setAuthInfo("");
+    if (isCloudConfigured && cloudClient) {
+      const { error } = await cloudClient.auth.signInWithOtp({
+        email: cleaned,
+        options: { emailRedirectTo: `${window.location.origin}/dashboard` },
+      });
+      if (error) {
+        setAuthErr(error.message);
+        return;
+      }
+      setAuthInfo(`Magic sign-in link sent to ${cleaned}. Check your inbox.`);
+      return;
+    }
     saveSession({ method: "email", identifier: cleaned });
   };
 
@@ -171,6 +221,11 @@ export function DashboardPage({
               {authErr}
             </div>
           )}
+          {authInfo && (
+            <div className="mt-3 rounded-lg bg-[#f0fdfa] px-3 py-2 text-[12.5px] font-medium text-[#0f766e]">
+              {authInfo}
+            </div>
+          )}
 
           <div className="mt-6 flex items-center justify-between border-t border-[#e6e6e1] pt-4 text-[12.5px] text-[#7d8594]">
             <button
@@ -198,12 +253,13 @@ export function DashboardPage({
     updateStore({ ...store, apps });
   };
 
-  const handleCreateApp = () => {
+  const handleCreateApp = async () => {
     const trimmed = newAppName.trim();
     if (!trimmed) return;
+    const sec = generateSecureSecret();
     const nextApp: ConsoleApp = {
       id: randId("sig_live"),
-      secret: randId("sig_sec"),
+      secret: sec.prefix,
       name: trimmed,
       color: "#0f766e",
       plan: "developer",
@@ -211,9 +267,24 @@ export function DashboardPage({
       autoWallet: true,
       policies: [{ id: randId("pol"), name: "Default Spend Cap", maxPerTx: 1.0, allowance: 5.0, active: true }],
     };
+    if (cloudUserId) {
+      const created = await createCloudApp(cloudUserId, nextApp, sec.raw);
+      if (created) nextApp.dbId = created.dbId;
+    }
+    setRevealedSecret(sec.raw);
     updateStore({ activeAppId: nextApp.id, apps: [...store.apps, nextApp] });
     setNewAppName("");
     setCreatingApp(false);
+  };
+
+  const handleRotateSecret = async () => {
+    const rotated =
+      cloudUserId && app.dbId
+        ? await rotateCloudAppSecret(cloudUserId, app.dbId)
+        : generateSecureSecret();
+    if (!rotated) return;
+    setRevealedSecret(rotated.raw);
+    patchApp({ secret: rotated.prefix });
   };
 
   const copyText = async (key: string, text: string) => {
@@ -392,7 +463,7 @@ const session = await signet.prepareAgentSession({
         <main className="w-full max-w-[1040px] p-7">
           {/* OVERVIEW */}
           {view === "overview" && (
-            <>
+            <Skeleton loading={loadingWorkspace} id="console-overview">
               <div className="mb-5 grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
                 <div className="rounded-xl border border-[#e6e6e1] bg-white p-5">
                   <div className="text-[12.5px] font-medium text-[#7d8594]">Monthly Active Users</div>
@@ -434,18 +505,33 @@ const session = await signet.prepareAgentSession({
                     </button>
                   </div>
 
-                  <div className="mb-1.5 text-[12px] text-[#7d8594]">App Secret (Server &amp; Agent SDK)</div>
-                  <div className="flex items-center justify-between gap-2 rounded-lg border border-[#e6e6e1] bg-[#f7f7f5] px-3 py-2.5 font-mono text-[12px]">
-                    <span className="truncate">{app.secret}</span>
+                  <div className="mb-1.5 flex items-center justify-between text-[12px] text-[#7d8594]">
+                    <span>App Secret (Server &amp; Agent SDK)</span>
                     <button
                       type="button"
-                      onClick={() => copyText("secret", app.secret)}
+                      onClick={handleRotateSecret}
+                      className="inline-flex cursor-pointer items-center gap-1 font-sans text-[11.5px] font-semibold text-[#0c0d10] hover:underline"
+                    >
+                      <RefreshCw className="h-3 w-3" />
+                      Rotate secret
+                    </button>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 rounded-lg border border-[#e6e6e1] bg-[#f7f7f5] px-3 py-2.5 font-mono text-[12px]">
+                    <span className="truncate">{revealedSecret || app.secret}</span>
+                    <button
+                      type="button"
+                      onClick={() => copyText("secret", revealedSecret || app.secret)}
                       className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-md border border-[#d2d2ca] bg-white px-2.5 py-1 font-sans text-[11.5px] font-semibold"
                     >
                       {copiedId === "secret" ? <Check className="h-3 w-3 text-[#0f766e]" /> : <Copy className="h-3 w-3" />}
                       {copiedId === "secret" ? "Copied" : "Copy"}
                     </button>
                   </div>
+                  {revealedSecret && (
+                    <div className="mt-2 rounded-lg bg-[#f0fdfa] px-3 py-2 text-[12px] font-medium text-[#0f766e]">
+                      Save this secret now. For security, only its prefix is stored after you leave this page.
+                    </div>
+                  )}
                 </div>
 
                 <div className="rounded-xl border border-[#e6e6e1] bg-white p-5">
@@ -455,7 +541,7 @@ const session = await signet.prepareAgentSession({
                   </pre>
                 </div>
               </div>
-            </>
+            </Skeleton>
           )}
 
           {/* LOGIN & BRANDING */}

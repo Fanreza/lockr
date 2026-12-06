@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Skeleton } from "skullet/react";
 import { ArrowLeft, Fingerprint, Send, Layers, KeyRound } from "lucide-react";
 import { BrandMark } from "@/components/BrandMark";
 import {
@@ -19,6 +20,17 @@ const P256_SPKI = new Uint8Array([
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
+
+const SAMPLE_ACCOUNT: LiveAccount = {
+  id: "alice",
+  balanceUgnot: 3_500_000,
+  guardianCount: 0,
+  audit: [
+    { action: "Transfer", detail: "1000000 ugnot -> g1akeqsvhucjt8gf5yupy", height: 1661183 },
+    { action: "BatchTransfer", detail: "2 recipients, total=500000 ugnot", height: 1661184 },
+    { action: "AccountCreated", detail: "Passkey registered", height: 1661182 },
+  ],
+};
 
 function formatAction(action: string, detail: string) {
   if (action === "BatchTransfer") return { name: "Batch transfer", sub: detail || "Multiple recipients", badge: "Confirmed" };
@@ -47,6 +59,7 @@ export function DemoPage({
   const [accounts, setAccounts] = useState<string[]>(["alice", "carol", "eduser"]);
   const [selected, setSelected] = useState("alice");
   const [accountData, setAccountData] = useState<LiveAccount | null>(null);
+  const [loadingAcct, setLoadingAcct] = useState(true);
   const [liveStatus, setLiveStatus] = useState("Live");
 
   const [handleInput, setHandleInput] = useState("alex");
@@ -63,12 +76,15 @@ export function DemoPage({
 
   const loadAccount = async (id: string) => {
     setSelected(id);
+    setLoadingAcct(true);
     try {
       const a = await qeval<LiveAccount>(`GetAccountJSON("${id}")`);
       setAccountData(a);
       setLiveStatus("Live");
     } catch {
       setLiveStatus("Offline");
+    } finally {
+      setLoadingAcct(false);
     }
   };
 
@@ -170,9 +186,6 @@ export function DemoPage({
     }
   };
 
-  const historyItems = accountData?.audit || accountData?.history || [];
-  const guardianCount = accountData?.guardianCount ?? accountData?.guardians?.length ?? 0;
-
   return (
     <div className="min-h-screen bg-[#f6f6f3] text-[#0c0d10]">
       <header className="border-b border-[#e7e7e2] bg-white/90 backdrop-blur-md">
@@ -230,14 +243,20 @@ export function DemoPage({
               </span>
               <span className="font-mono text-[11.5px] text-[#5eead4]">Passkey Wallet</span>
             </div>
-            <div className="mt-4.5 font-[Space_Grotesk] text-[40px] font-bold leading-[1.05] tracking-[-0.04em] tabular-nums">
-              {accountData ? `${(accountData.balanceUgnot / 1e6).toFixed(2)} GNOT` : "3.50 GNOT"}
-            </div>
-            <div className="mt-1 text-[13px] text-white/70">
-              {guardianCount > 0
-                ? `Protected by ${guardianCount} recovery guardians`
-                : "Hardware biometric wallet"}
-            </div>
+            <Skeleton data={loadingAcct ? null : accountData} sample={SAMPLE_ACCOUNT} id="demo-wallet-balance">
+              {(resolved) => (
+                <>
+                  <div className="mt-4.5 font-[Space_Grotesk] text-[40px] font-bold leading-[1.05] tracking-[-0.04em] tabular-nums">
+                    {(resolved.balanceUgnot / 1e6).toFixed(2)} GNOT
+                  </div>
+                  <div className="mt-1 text-[13px] text-white/70">
+                    {(resolved.guardianCount ?? resolved.guardians?.length ?? 0) > 0
+                      ? `Protected by ${resolved.guardianCount ?? resolved.guardians?.length} recovery guardians`
+                      : "Hardware biometric wallet"}
+                  </div>
+                </>
+              )}
+            </Skeleton>
           </div>
 
           <div className="grid grid-cols-4 border-b border-[#e7e7e2] bg-[#fafaf8]">
@@ -384,20 +403,27 @@ export function DemoPage({
 
           <div className="border-t border-[#e7e7e2] px-6 pt-4.5 pb-5">
             <div className="mb-2.5 text-[13px] font-semibold text-[#4b5260]">Recent activity</div>
-            <div className="divide-y divide-[#e7e7e2]">
-              {historyItems.slice().reverse().slice(0, 5).map((h, idx) => {
-                const fmt = formatAction(h.action, h.detail || "");
+            <Skeleton data={loadingAcct ? null : accountData} sample={SAMPLE_ACCOUNT} id="demo-wallet-activity">
+              {(resolved) => {
+                const items = resolved.audit || resolved.history || [];
                 return (
-                  <div key={idx} className="flex items-center justify-between gap-3 py-2.5 text-[13.5px]">
-                    <div className="min-w-0">
-                      <div className="font-semibold text-[#0c0d10]">{fmt.name}</div>
-                      <div className="truncate text-[12px] text-[#7d8594]">{fmt.sub}</div>
-                    </div>
-                    <span className="shrink-0 font-mono text-[12px] font-medium text-[#0c0d10]">{fmt.badge}</span>
+                  <div className="divide-y divide-[#e7e7e2]">
+                    {items.slice().reverse().slice(0, 5).map((h, idx) => {
+                      const fmt = formatAction(h.action, h.detail || "");
+                      return (
+                        <div key={idx} className="flex items-center justify-between gap-3 py-2.5 text-[13.5px]">
+                          <div className="min-w-0">
+                            <div className="font-semibold text-[#0c0d10]">{fmt.name}</div>
+                            <div className="truncate text-[12px] text-[#7d8594]">{fmt.sub}</div>
+                          </div>
+                          <span className="shrink-0 font-mono text-[12px] font-medium text-[#0c0d10]">{fmt.badge}</span>
+                        </div>
+                      );
+                    })}
                   </div>
                 );
-              })}
-            </div>
+              }}
+            </Skeleton>
           </div>
         </section>
       </main>

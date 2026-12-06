@@ -324,6 +324,79 @@ export class SignetApp {
     this._state = { ready: true, authenticated: false, user: null, wallets: [] };
     this._emit();
   }
+
+  async registerPasskey({ handle, rpName = "Signet App", rpId } = {}) {
+    if (typeof navigator === "undefined" || !navigator.credentials?.create) {
+      throw new Error("WebAuthn is only available in browser contexts");
+    }
+    const cleanHandle = String(handle || "").trim();
+    if (!cleanHandle) throw new Error("handle is required");
+    const challenge = crypto.getRandomValues(new Uint8Array(32));
+    const cred = await navigator.credentials.create({
+      publicKey: {
+        challenge,
+        rp: { name: rpName, id: rpId || (typeof location !== "undefined" ? location.hostname : "localhost") },
+        user: { id: new TextEncoder().encode(cleanHandle), name: cleanHandle, displayName: cleanHandle },
+        pubKeyCredParams: [{ type: "public-key", alg: -7 }],
+        authenticatorSelection: { residentKey: "preferred", userVerification: "required" },
+        timeout: 60000,
+      },
+    });
+    const pubKeyHex = extractP256PublicKeyFromSPKI(cred.response.getPublicKey());
+    const credentialIdHex = Array.from(new Uint8Array(cred.rawId))
+      .map((b) => b.toString(16).padStart(2, "0"))
+      .join("");
+    return { handle: cleanHandle, credentialIdHex, pubKeyHex };
+  }
+
+  async prepareTransfer({ handle, to, amountUgnot, memo = "", policyId } = {}) {
+    if (policyId) {
+      const check = this.checkPolicy(policyId, { to, amountUgnot });
+      if (!check.allowed) throw new Error(`Policy blocked transfer: ${check.reason}`);
+    }
+    const challengeHex = await this.client.computeTransferChallenge(handle, to, amountUgnot, memo);
+    return { handle, to, amountUgnot, memo, challengeHex };
+  }
+
+  async prepareBatchTransfer({ handle, recipients, amountsUgnot, memo = "" } = {}) {
+    const recipientsCSV = Array.isArray(recipients) ? recipients.join(",") : String(recipients || "");
+    const amountsCSV = Array.isArray(amountsUgnot) ? amountsUgnot.join(",") : String(amountsUgnot || "");
+    const challengeHex = await this.client.computeBatchTransferChallenge(handle, recipientsCSV, amountsCSV, memo);
+    return { handle, recipientsCSV, amountsCSV, memo, challengeHex };
+  }
+
+  async prepareGuardiansUpdate({ handle, guardians } = {}) {
+    const guardiansCSV = Array.isArray(guardians) ? guardians.join(",") : String(guardians || "");
+    const challengeHex = await this.client.computeGuardiansChallenge(handle, guardiansCSV);
+    return { handle, guardiansCSV, challengeHex };
+  }
+}
+
+export async function signWebhookPayload(payload, secret) {
+  const enc = new TextEncoder();
+  const body = typeof payload === "string" ? payload : JSON.stringify(payload);
+  const key = await crypto.subtle.importKey(
+    "raw",
+    enc.encode(String(secret)),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"]
+  );
+  const sig = await crypto.subtle.sign("HMAC", key, enc.encode(body));
+  return Array.from(new Uint8Array(sig))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+export async function verifyWebhookSignature(payload, signatureHex, secret) {
+  const expected = await signWebhookPayload(payload, secret);
+  const actual = String(signatureHex || "").toLowerCase();
+  if (expected.length !== actual.length) return false;
+  let diff = 0;
+  for (let i = 0; i < expected.length; i++) {
+    diff |= expected.charCodeAt(i) ^ actual.charCodeAt(i);
+  }
+  return diff === 0;
 }
 
 export class SignetServerClient {
@@ -362,5 +435,14 @@ export class SignetServerClient {
       expiryHeight
     );
     return { appId: this.appId, accountId, keyId, policy: pol, challengeHex };
+  }
+
+  async prepareRevokeSession({ accountId, keyId }) {
+    const challengeHex = await this.client.computeSessionRevokeChallenge(accountId, keyId);
+    return { appId: this.appId, accountId, keyId, challengeHex };
+  }
+
+  async verifyWebhook(payload, signatureHex) {
+    return verifyWebhookSignature(payload, signatureHex, this.appSecret);
   }
 }
