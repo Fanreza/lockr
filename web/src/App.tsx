@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { LandingPage } from "@/pages/LandingPage";
 import { DashboardPage } from "@/pages/DashboardPage";
 import { DemoPage } from "@/pages/DemoPage";
@@ -66,13 +67,23 @@ export function App() {
   }
 
   return (
-    <>
-      {page}
+    <MotionConfig reducedMotion="user">
+      <AnimatePresence mode="wait">
+        <motion.div
+          key={path}
+          initial={{ opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -4 }}
+          transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+        >
+          {page}
+        </motion.div>
+      </AnimatePresence>
       <CookieBanner
         navigate={navigate}
         forceOpen={forceCookieModal}
         onCloseForce={() => setForceCookieModal(false)}
       />
-    </>
+    </MotionConfig>
   );
 }

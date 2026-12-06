@@ -50,15 +50,15 @@ export function CookieBanner({
           transition={{ duration: 0.2, ease: "easeOut" }}
           role="dialog"
           aria-label="Cookie preferences"
-          className="fixed right-5 bottom-5 left-5 z-50 mx-auto max-w-[420px] rounded-2xl border border-[#232732] bg-[#0e1015] p-5 text-white shadow-[0_24px_64px_rgba(0,0,0,0.28)] sm:left-auto"
+          className="fixed right-5 bottom-5 left-5 z-50 mx-auto max-w-[420px] rounded-2xl border border-white/[0.12] bg-[#11131a] p-5 text-white shadow-[0_24px_64px_rgba(0,0,0,0.55)] sm:left-auto"
         >
-          <div className="font-[Space_Grotesk] text-[15px] font-semibold">Cookie Preferences</div>
-          <p className="mt-1.5 text-[13px] leading-[1.5] text-[#a1a8b8]">
+          <div className="font-[Plus_Jakarta_Sans] text-[15px] font-bold">Cookie Preferences</div>
+          <p className="mt-1.5 text-[13px] leading-[1.5] text-[#94a3b8]">
             We use essential cookies to keep you signed in and remember console preferences.{" "}
             <button
               type="button"
               onClick={() => navigate("/cookies")}
-              className="cursor-pointer font-medium text-white underline underline-offset-2 hover:text-[#5eead4]"
+              className="cursor-pointer font-medium text-white underline underline-offset-2 hover:text-[#818cf8]"
             >
               Cookie Policy
             </button>
@@ -67,14 +67,14 @@ export function CookieBanner({
             <button
               type="button"
               onClick={() => choose("all")}
-              className="flex-1 cursor-pointer rounded-lg bg-white px-3.5 py-2 text-[13px] font-semibold text-[#0c0d10] transition-opacity hover:opacity-90"
+              className="flex-1 cursor-pointer rounded-lg bg-[#6366f1] px-3.5 py-2 text-[13px] font-semibold text-white transition-colors hover:bg-[#5558e6]"
             >
               Accept All
             </button>
             <button
               type="button"
               onClick={() => choose("essential")}
-              className="flex-1 cursor-pointer rounded-lg border border-[#303645] bg-transparent px-3.5 py-2 text-[13px] font-semibold text-white transition-colors hover:border-white"
+              className="flex-1 cursor-pointer rounded-lg border border-white/[0.14] bg-transparent px-3.5 py-2 text-[13px] font-semibold text-white transition-colors hover:border-white/35"
             >
               Essential Only
             </button>

@@ -1,4 +1,3 @@
-import { ArrowLeft } from "lucide-react";
 import { BrandMark } from "@/components/BrandMark";
 
 export type LegalDocKey = "terms" | "privacy" | "cookies" | "security";
@@ -121,13 +120,13 @@ export function LegalPage({
   const data = LEGAL_DOCS[doc];
 
   return (
-    <div className="min-h-screen bg-white text-[#0c0d10]">
-      <header className="sticky top-0 z-40 border-b border-[#eaeae6] bg-white/90 backdrop-blur-md">
+    <div className="min-h-screen bg-[#090a0f] text-[#fafafb]">
+      <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-[#090a0f]/85 backdrop-blur-xl">
         <div className="mx-auto flex max-w-[960px] items-center justify-between px-7 py-3.5">
           <button
             type="button"
             onClick={() => navigate("/")}
-            className="inline-flex cursor-pointer items-center gap-2.5 font-[Space_Grotesk] text-[18px] font-bold tracking-[-0.03em]"
+            className="inline-flex cursor-pointer items-center gap-2.5 font-[Plus_Jakarta_Sans] text-[18px] font-bold tracking-[-0.03em] text-white"
           >
             <BrandMark size={24} />
             Signet
@@ -135,44 +134,43 @@ export function LegalPage({
           <button
             type="button"
             onClick={() => navigate("/")}
-            className="inline-flex cursor-pointer items-center gap-1.5 text-[13.5px] font-medium text-[#4b5260] hover:text-[#0c0d10]"
+            className="cursor-pointer text-[13.5px] font-medium text-[#94a3b8] hover:text-white"
           >
-            <ArrowLeft className="h-4 w-4" />
-            Back to Signet
+            ← Back to Signet
           </button>
         </div>
       </header>
 
       <main className="mx-auto max-w-[760px] px-7 py-16">
-        <h1 className="font-[Space_Grotesk] text-[clamp(2rem,4vw,2.75rem)] font-bold tracking-[-0.03em]">
+        <h1 className="font-[Plus_Jakarta_Sans] text-[clamp(2rem,4vw,2.75rem)] font-extrabold tracking-[-0.03em] text-white">
           {data.title}
         </h1>
-        <div className="mt-2 font-mono text-[12.5px] text-[#7d8594]">{data.updated}</div>
+        <div className="mt-2 font-mono text-[12.5px] text-[#64748b]">{data.updated}</div>
 
-        <div className="mt-10 space-y-8 border-t border-[#eaeae6] pt-10">
+        <div className="mt-10 space-y-8 border-t border-white/[0.08] pt-10">
           {data.sections.map((s) => (
             <section key={s.heading}>
-              <h2 className="font-[Space_Grotesk] text-[18px] font-semibold tracking-[-0.02em]">
+              <h2 className="font-[Plus_Jakarta_Sans] text-[18px] font-bold tracking-[-0.02em] text-white">
                 {s.heading}
               </h2>
-              <p className="mt-2 text-[15px] leading-[1.7] text-[#4b5260]">{s.body}</p>
+              <p className="mt-2 text-[15px] leading-[1.7] text-[#94a3b8]">{s.body}</p>
             </section>
           ))}
         </div>
 
         {doc === "cookies" && (
-          <div className="mt-10 border-t border-[#eaeae6] pt-8">
+          <div className="mt-10 border-t border-white/[0.08] pt-8">
             <button
               type="button"
               onClick={onOpenCookies}
-              className="cursor-pointer rounded-lg bg-[#0c0d10] px-4 py-2.5 text-[13.5px] font-semibold text-white hover:opacity-90"
+              className="cursor-pointer rounded-lg bg-[#6366f1] px-4 py-2.5 text-[13.5px] font-semibold text-white hover:bg-[#5558e6]"
             >
               Update Cookie Preferences
             </button>
           </div>
         )}
 
-        <div className="mt-14 flex flex-wrap gap-5 border-t border-[#eaeae6] pt-6 text-[13px] text-[#4b5260]">
+        <div className="mt-14 flex flex-wrap gap-5 border-t border-white/[0.08] pt-6 text-[13px] text-[#94a3b8]">
           {(
             [
               ["terms", "Terms of Service"],
@@ -185,8 +183,8 @@ export function LegalPage({
               key={key}
               type="button"
               onClick={() => navigate(`/${key}`)}
-              className={`cursor-pointer hover:text-[#0c0d10] ${
-                doc === key ? "font-semibold text-[#0c0d10]" : ""
+              className={`cursor-pointer hover:text-white ${
+                doc === key ? "font-semibold text-white" : ""
               }`}
             >
               {label}

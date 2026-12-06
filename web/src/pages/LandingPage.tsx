@@ -1,24 +1,12 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import {
-  Fingerprint,
-  Check,
-  Copy,
-  ArrowRight,
-  Smartphone,
-  CreditCard,
-  Gamepad2,
-  Bot,
-  ShieldCheck,
-  Lock,
-  FileCheck2,
-  ChevronDown,
-  Terminal,
-} from "lucide-react";
+import { Fingerprint, Check, Copy, ArrowRight, ChevronDown } from "lucide-react";
 import { BrandMark } from "@/components/BrandMark";
 
 type FlowKey = "create" | "sign";
 type LangKey = "ts" | "gno";
+
+const EASE = [0.22, 1, 0.36, 1] as const;
 
 const FLOWS: Record<
   FlowKey,
@@ -97,22 +85,18 @@ const STEPS = [
 
 const USE_CASES = [
   {
-    icon: Smartphone,
     title: "Consumer Apps",
     desc: "Replace browser extensions and seed phrases with native biometric sign-in.",
   },
   {
-    icon: CreditCard,
     title: "Fintech & Payments",
     desc: "Embed non-custodial wallets inside checkout, payouts, and treasury flows.",
   },
   {
-    icon: Gamepad2,
     title: "Games & Social",
     desc: "Onboard mainstream players in seconds with zero external wallet installs.",
   },
   {
-    icon: Bot,
     title: "AI Agents & Backends",
     desc: "Provision server wallets with strict policy guardrails and instant revocation.",
   },
@@ -275,90 +259,123 @@ export function LandingPage({
         }}
       >
         <section className="mx-auto max-w-[1160px] px-7 pt-20 pb-22 lg:pt-26">
-          <motion.div
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.35, ease: "easeOut" }}
-            className="mx-auto max-w-[740px] text-center"
-          >
-            <h1 className="font-[Plus_Jakarta_Sans] text-[clamp(2.85rem,5.6vw,4.6rem)] font-extrabold leading-[1.03] tracking-[-0.045em] text-white">
+          <div className="mx-auto max-w-[740px] text-center">
+            <motion.h1
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.45, ease: EASE }}
+              className="font-[Plus_Jakarta_Sans] text-[clamp(2.85rem,5.6vw,4.6rem)] font-extrabold leading-[1.03] tracking-[-0.045em] text-white"
+            >
               Wallet infrastructure for modern apps.
-            </h1>
-            <p className="mx-auto mt-6 max-w-[520px] text-[18px] leading-[1.6] text-[#94a3b8]">
+            </motion.h1>
+            <motion.p
+              initial={{ opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.45, delay: 0.08, ease: EASE }}
+              className="mx-auto mt-6 max-w-[520px] text-[18px] leading-[1.6] text-[#94a3b8]"
+            >
               Let users create wallets and sign anything with a passkey. One SDK, zero seed phrases.
-            </p>
-            <div className="mt-9 flex flex-wrap items-center justify-center gap-3">
-              <button
+            </motion.p>
+            <motion.div
+              initial={{ opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.45, delay: 0.15, ease: EASE }}
+              className="mt-9 flex flex-wrap items-center justify-center gap-3"
+            >
+              <motion.button
                 type="button"
+                whileHover={{ y: -1 }}
+                whileTap={{ scale: 0.97 }}
                 onClick={() => navigate("/dashboard")}
                 className="inline-flex cursor-pointer items-center gap-2 rounded-[10px] bg-[#6366f1] px-6 py-3.5 text-[14.5px] font-semibold text-white transition-colors hover:bg-[#5558e6]"
               >
                 Start Building
                 <ArrowRight className="h-4 w-4" />
-              </button>
-              <button
+              </motion.button>
+              <motion.button
                 type="button"
+                whileHover={{ y: -1 }}
+                whileTap={{ scale: 0.97 }}
                 onClick={() => navigate("/demo")}
                 className="inline-flex cursor-pointer items-center gap-2 rounded-[10px] border border-white/[0.14] bg-white/[0.03] px-6 py-3.5 text-[14.5px] font-semibold text-white transition-colors hover:border-white/30 hover:bg-white/[0.06]"
               >
                 Try Live Demo
-              </button>
-            </div>
-          </motion.div>
+              </motion.button>
+            </motion.div>
+          </div>
 
           {/* Full-Width Interactive Dual Workbench (UI Preview + Live Code) */}
           <motion.div
             id="workbench"
-            initial={{ opacity: 0, y: 16 }}
+            initial={{ opacity: 0, y: 22 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.45, delay: 0.08, ease: "easeOut" }}
+            transition={{ duration: 0.55, delay: 0.22, ease: EASE }}
             className="mt-16 overflow-hidden rounded-[20px] border border-white/[0.1] bg-[#11131a] shadow-[0_32px_90px_rgba(0,0,0,0.65)]"
           >
             {/* Workbench Header Bar */}
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] bg-[#141722] px-5 py-3">
               <div className="inline-flex gap-1 rounded-[9px] bg-black/30 p-1">
-                {(Object.keys(FLOWS) as FlowKey[]).map((k) => (
-                  <button
-                    key={k}
-                    type="button"
-                    onClick={() => {
-                      setFlow(k);
-                      setFlowDone(false);
-                    }}
-                    className={`cursor-pointer rounded-[7px] px-3.5 py-1.5 text-[12.5px] font-semibold transition-all ${
-                      flow === k
-                        ? "bg-[#6366f1] text-white"
-                        : "text-[#94a3b8] hover:text-white"
-                    }`}
-                  >
-                    {FLOWS[k].label}
-                  </button>
-                ))}
+                {(Object.keys(FLOWS) as FlowKey[]).map((k) => {
+                  const active = flow === k;
+                  return (
+                    <button
+                      key={k}
+                      type="button"
+                      onClick={() => {
+                        setFlow(k);
+                        setFlowDone(false);
+                      }}
+                      className={`relative cursor-pointer rounded-[7px] px-3.5 py-1.5 text-[12.5px] font-semibold transition-colors ${
+                        active ? "text-white" : "text-[#94a3b8] hover:text-white"
+                      }`}
+                    >
+                      {active && (
+                        <motion.span
+                          layoutId="wb-flow-pill"
+                          transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                          className="absolute inset-0 rounded-[7px] bg-[#6366f1]"
+                        />
+                      )}
+                      <span className="relative z-10">{FLOWS[k].label}</span>
+                    </button>
+                  );
+                })}
               </div>
 
               <div className="flex items-center gap-2">
                 <div className="inline-flex gap-1 rounded-lg bg-black/30 p-1">
-                  {(["ts", "gno"] as LangKey[]).map((l) => (
-                    <button
-                      key={l}
-                      type="button"
-                      onClick={() => setLang(l)}
-                      className={`cursor-pointer rounded-md px-2.5 py-1 font-mono text-[11.5px] transition-colors ${
-                        lang === l ? "bg-white/12 text-white" : "text-[#94a3b8] hover:text-white"
-                      }`}
-                    >
-                      {l === "ts" ? "TypeScript" : "Gno"}
-                    </button>
-                  ))}
+                  {(["ts", "gno"] as LangKey[]).map((l) => {
+                    const active = lang === l;
+                    return (
+                      <button
+                        key={l}
+                        type="button"
+                        onClick={() => setLang(l)}
+                        className={`relative cursor-pointer rounded-md px-2.5 py-1 font-mono text-[11.5px] transition-colors ${
+                          active ? "text-white" : "text-[#94a3b8] hover:text-white"
+                        }`}
+                      >
+                        {active && (
+                          <motion.span
+                            layoutId="wb-lang-pill"
+                            transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                            className="absolute inset-0 rounded-md bg-white/12"
+                          />
+                        )}
+                        <span className="relative z-10">{l === "ts" ? "TypeScript" : "Gno"}</span>
+                      </button>
+                    );
+                  })}
                 </div>
-                <button
+                <motion.button
                   type="button"
+                  whileTap={{ scale: 0.95 }}
                   onClick={handleCopy}
                   className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-white/[0.12] px-2.5 py-1.5 font-mono text-[11.5px] text-[#cbd5e1] hover:border-white/30"
                 >
                   {copied ? <Check className="h-3.5 w-3.5 text-[#818cf8]" /> : <Copy className="h-3.5 w-3.5" />}
                   {copied ? "Copied" : "Copy"}
-                </button>
+                </motion.button>
               </div>
             </div>
 
@@ -401,8 +418,9 @@ export function LandingPage({
                     </motion.div>
                   </AnimatePresence>
 
-                  <button
+                  <motion.button
                     type="button"
+                    whileTap={{ scale: 0.97 }}
                     onClick={() => (flowDone ? navigate("/demo") : setFlowDone(true))}
                     className={`w-full cursor-pointer rounded-[10px] py-3 text-[13.5px] font-semibold text-white transition-colors ${
                       flowDone
@@ -411,19 +429,27 @@ export function LandingPage({
                     }`}
                   >
                     {flowDone ? `${curFlow.doneCta} →` : curFlow.cta}
-                  </button>
+                  </motion.button>
                 </div>
               </div>
 
               <div className="flex flex-col justify-between bg-[#0f1118] p-7">
                 <div>
-                  <div className="mb-4 flex items-center gap-2 font-mono text-[12px] text-[#64748b]">
-                    <Terminal className="h-3.5 w-3.5 text-[#818cf8]" />
-                    <span>{lang === "ts" ? "signet.ts" : "realm.gno"}</span>
+                  <div className="mb-4 font-mono text-[12px] text-[#64748b]">
+                    {lang === "ts" ? "signet.ts" : "realm.gno"}
                   </div>
-                  <pre className="overflow-x-auto font-mono text-[13px] leading-[1.75] text-[#e2e8f0]">
-                    {curFlow[lang]}
-                  </pre>
+                  <AnimatePresence mode="wait">
+                    <motion.pre
+                      key={`${flow}-${lang}`}
+                      initial={{ opacity: 0, y: 4 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -4 }}
+                      transition={{ duration: 0.16, ease: "easeOut" }}
+                      className="overflow-x-auto font-mono text-[13px] leading-[1.75] text-[#e2e8f0]"
+                    >
+                      {curFlow[lang]}
+                    </motion.pre>
+                  </AnimatePresence>
                 </div>
                 <div className="mt-6 flex items-center justify-between border-t border-white/[0.08] pt-4 font-mono text-[12px] text-[#64748b]">
                   <span>npm install @signet/sdk</span>
@@ -448,17 +474,22 @@ export function LandingPage({
             Go live in three steps.
           </h2>
           <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-            {STEPS.map((s) => (
-              <div
+            {STEPS.map((s, idx) => (
+              <motion.div
                 key={s.num}
-                className="rounded-2xl border border-white/[0.08] bg-[#11131a] p-7"
+                initial={{ opacity: 0, y: 18 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.25 }}
+                transition={{ duration: 0.4, delay: idx * 0.08, ease: EASE }}
+                whileHover={{ y: -4 }}
+                className="rounded-2xl border border-white/[0.08] bg-[#11131a] p-7 transition-colors hover:border-[#6366f1]/40"
               >
                 <div className="font-mono text-[13px] font-semibold text-[#818cf8]">{s.num}</div>
                 <h3 className="mt-3 font-[Plus_Jakarta_Sans] text-[19px] font-bold tracking-[-0.02em] text-white">
                   {s.title}
                 </h3>
                 <p className="mt-2.5 text-[14.5px] leading-[1.6] text-[#94a3b8]">{s.desc}</p>
-              </div>
+              </motion.div>
             ))}
           </div>
         </div>
@@ -471,16 +502,19 @@ export function LandingPage({
             Flexible enough for whatever you build.
           </h2>
           <div className="grid grid-cols-1 gap-10 border-t border-white/[0.08] pt-10 sm:grid-cols-2 lg:grid-cols-4">
-            {USE_CASES.map(({ icon: Icon, title, desc }) => (
-              <div key={title}>
-                <div className="mb-4 grid h-10 w-10 place-items-center rounded-xl bg-[#6366f1]/12 text-[#818cf8] ring-1 ring-[#6366f1]/25">
-                  <Icon className="h-5 w-5" />
-                </div>
+            {USE_CASES.map(({ title, desc }, idx) => (
+              <motion.div
+                key={title}
+                initial={{ opacity: 0, y: 16 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.25 }}
+                transition={{ duration: 0.38, delay: idx * 0.06, ease: EASE }}
+              >
                 <h3 className="mb-2 font-[Plus_Jakarta_Sans] text-[17.5px] font-bold tracking-[-0.02em] text-white">
                   {title}
                 </h3>
                 <p className="text-[14px] leading-[1.6] text-[#94a3b8]">{desc}</p>
-              </div>
+              </motion.div>
             ))}
           </div>
         </div>
@@ -504,27 +538,33 @@ export function LandingPage({
           </div>
 
           <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-3">
-            <div className="rounded-2xl border border-white/[0.08] bg-[#11131a] p-7">
-              <ShieldCheck className="mb-4 h-5 w-5 text-[#818cf8]" />
-              <h3 className="font-[Plus_Jakarta_Sans] text-[18px] font-bold text-white">Hardware-bound keys</h3>
-              <p className="mt-2 text-[14px] leading-[1.6] text-[#94a3b8]">
-                Private keys never leave the user's Secure Enclave or hardware authenticator.
-              </p>
-            </div>
-            <div className="rounded-2xl border border-white/[0.08] bg-[#11131a] p-7">
-              <Lock className="mb-4 h-5 w-5 text-[#818cf8]" />
-              <h3 className="font-[Plus_Jakarta_Sans] text-[18px] font-bold text-white">Zero exposed secrets</h3>
-              <p className="mt-2 text-[14px] leading-[1.6] text-[#94a3b8]">
-                Console sessions use HttpOnly cookies and API secrets are stored exclusively as one-way hashes.
-              </p>
-            </div>
-            <div className="rounded-2xl border border-white/[0.08] bg-[#11131a] p-7">
-              <FileCheck2 className="mb-4 h-5 w-5 text-[#818cf8]" />
-              <h3 className="font-[Plus_Jakarta_Sans] text-[18px] font-bold text-white">Audit-ready controls</h3>
-              <p className="mt-2 text-[14px] leading-[1.6] text-[#94a3b8]">
-                Every credential rotation, app change, and policy update is tracked in an immutable audit log.
-              </p>
-            </div>
+            {[
+              {
+                title: "Hardware-bound keys",
+                desc: "Private keys never leave the user's Secure Enclave or hardware authenticator.",
+              },
+              {
+                title: "Zero exposed secrets",
+                desc: "Console sessions use HttpOnly cookies and API secrets are stored exclusively as one-way hashes.",
+              },
+              {
+                title: "Audit-ready controls",
+                desc: "Every credential rotation, app change, and policy update is tracked in an immutable audit log.",
+              },
+            ].map(({ title, desc }, idx) => (
+              <motion.div
+                key={title}
+                initial={{ opacity: 0, y: 18 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.25 }}
+                transition={{ duration: 0.4, delay: idx * 0.08, ease: EASE }}
+                whileHover={{ y: -4 }}
+                className="rounded-2xl border border-white/[0.08] bg-[#11131a] p-7 transition-colors hover:border-[#6366f1]/40"
+              >
+                <h3 className="font-[Plus_Jakarta_Sans] text-[18px] font-bold text-white">{title}</h3>
+                <p className="mt-2.5 text-[14px] leading-[1.6] text-[#94a3b8]">{desc}</p>
+              </motion.div>
+            ))}
           </div>
         </div>
       </section>
@@ -536,13 +576,18 @@ export function LandingPage({
             Simple pricing that scales with your users.
           </h2>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {PLANS.map((p) => (
-              <div
+            {PLANS.map((p, idx) => (
+              <motion.div
                 key={p.name}
-                className={`flex flex-col justify-between gap-6 rounded-2xl border p-6 ${
+                initial={{ opacity: 0, y: 18 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.2 }}
+                transition={{ duration: 0.4, delay: idx * 0.06, ease: EASE }}
+                whileHover={{ y: -4 }}
+                className={`flex flex-col justify-between gap-6 rounded-2xl border p-6 transition-colors ${
                   p.featured
                     ? "border-[#6366f1] bg-[#141726] shadow-[0_24px_64px_rgba(99,102,241,0.14)]"
-                    : "border-white/[0.08] bg-[#11131a]"
+                    : "border-white/[0.08] bg-[#11131a] hover:border-white/20"
                 }`}
               >
                 <div>
@@ -552,17 +597,15 @@ export function LandingPage({
                     {p.suffix && <span className="text-[14px] font-medium text-[#94a3b8]">{p.suffix}</span>}
                   </div>
                   <div className="text-[13px] text-[#94a3b8]">{p.cap}</div>
-                  <ul className="mt-4 grid gap-2.5 border-t border-white/[0.08] pt-4 text-[13px] text-[#cbd5e1]">
+                  <ul className="mt-4 grid gap-2 border-t border-white/[0.08] pt-4 text-[13px] text-[#cbd5e1]">
                     {p.items.map((it) => (
-                      <li key={it} className="flex items-start gap-2">
-                        <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#818cf8]" />
-                        <span>{it}</span>
-                      </li>
+                      <li key={it}>{it}</li>
                     ))}
                   </ul>
                 </div>
-                <button
+                <motion.button
                   type="button"
+                  whileTap={{ scale: 0.97 }}
                   onClick={() => navigate("/dashboard")}
                   className={`w-full cursor-pointer rounded-[10px] py-2.5 text-[13.5px] font-semibold transition-colors ${
                     p.featured
@@ -571,8 +614,8 @@ export function LandingPage({
                   }`}
                 >
                   {p.cta}
-                </button>
-              </div>
+                </motion.button>
+              </motion.div>
             ))}
           </div>
         </div>
