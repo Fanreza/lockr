@@ -414,7 +414,7 @@
       <nav class="nav">
         <a href="#benchmark">Benchmarks</a>
         <a href="#vault">Live Vault</a>
-        <a class="nav-cta" href="https://onyx.testnets.gno.land/r/g1ww8skjy9zvn6wg4pcky8r6pktk3jmhw8xw0u38/signet/v3/vault" target="_blank" rel="noreferrer">onyx-1 gnoweb ↗</a>
+        <a class="nav-cta" href="https://onyx.testnets.gno.land/r/g1ww8skjy9zvn6wg4pcky8r6pktk3jmhw8xw0u38/signet/v4/vault" target="_blank" rel="noreferrer">onyx-1 gnoweb ↗</a>
       </nav>
     </div>
   </header>
@@ -432,8 +432,8 @@
             <div class="metric-lbl">Live Accounts</div>
           </div>
           <div class="metric">
-            <div class="metric-val" id="st-txs">1</div>
-            <div class="metric-lbl">ES256 Transfers</div>
+            <div class="metric-val" id="st-txs">4</div>
+            <div class="metric-lbl">Verified Transfers</div>
           </div>
           <div class="metric">
             <div class="metric-val">5.1x</div>
@@ -446,8 +446,10 @@
       <div class="enclave">
         <div class="enclave-head">
           <div class="tabs">
-            <button type="button" class="tab active" data-tab="create">Create Passkey</button>
-            <button type="button" class="tab" data-tab="sign">Sign Transfer</button>
+            <button type="button" class="tab active" data-tab="create">Passkey</button>
+            <button type="button" class="tab" data-tab="sign">Transfer</button>
+            <button type="button" class="tab" data-tab="batch">Batch</button>
+            <button type="button" class="tab" data-tab="session">Session Key</button>
           </div>
           <span class="curve-tag">ES256 · P-256</span>
         </div>
@@ -486,6 +488,44 @@
               Broadcast ExecuteTransfer Live to onyx-1 (via Adena)
             </button>
             <div class="console" id="sign-out">Fetches live domainPrefix and account nonce from onyx-1, signs a domain-separated SHA-256 challenge via TouchID / Windows Hello, and broadcasts to onyx-1.</div>
+          </div>
+
+          <div class="pane" id="pane-batch">
+            <div class="field">
+              <label for="batch-recips">Recipients (comma-separated, up to 10)</label>
+              <input id="batch-recips" value="g1akeqsvhucjt8gf5yupyzjxsjd29wv8fayng37c,g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5" />
+            </div>
+            <div class="field">
+              <label for="batch-amts">Amounts in ugnot (comma-separated)</label>
+              <input id="batch-amts" value="100000,150000" />
+            </div>
+            <button type="button" class="btn-primary" id="btn-sign-batch">
+              Sign Atomic Batch Transfer (1 Tap)
+            </button>
+            <button type="button" class="btn-primary" id="btn-broadcast-batch" style="display:none;background:#1A2220;color:var(--accent);border:1px solid var(--accent-soft);">
+              Broadcast ExecuteBatchTransfer to onyx-1 (via Adena)
+            </button>
+            <div class="console" id="batch-out">Pay up to 10 recipients atomically in a single hardware P-256 verification.</div>
+          </div>
+
+          <div class="pane" id="pane-session">
+            <div class="row-2">
+              <div class="field">
+                <label for="sess-id">Session Key ID</label>
+                <input id="sess-id" value="agent1" />
+              </div>
+              <div class="field">
+                <label for="sess-cap">Total Allowance (ugnot)</label>
+                <input id="sess-cap" value="500000" />
+              </div>
+            </div>
+            <button type="button" class="btn-primary" id="btn-sign-session">
+              Generate Ed25519 Key &amp; Authorize with Passkey
+            </button>
+            <button type="button" class="btn-primary" id="btn-broadcast-session" style="display:none;background:#1A2220;color:var(--accent);border:1px solid var(--accent-soft);">
+              Broadcast AddSessionKey to onyx-1 (via Adena)
+            </button>
+            <div class="console" id="session-out">Creates a scoped Ed25519 session key (cap + block expiry) authorized by your hardware P-256 Passkey.</div>
           </div>
         </div>
       </div>
@@ -547,34 +587,44 @@
             <strong>p/signet/v3/webauthn</strong>
             <span>Block 1661041 ↗</span>
           </a>
-          <a class="proof-link" href="https://onyx.testnets.gno.land/r/g1ww8skjy9zvn6wg4pcky8r6pktk3jmhw8xw0u38/signet/v3/vault" target="_blank" rel="noreferrer">
-            <strong>r/signet/v3/vault</strong>
-            <span>Block 1661042 ↗</span>
+          <a class="proof-link" href="https://onyx.testnets.gno.land/r/g1ww8skjy9zvn6wg4pcky8r6pktk3jmhw8xw0u38/signet/v4/vault" target="_blank" rel="noreferrer">
+            <strong>r/signet/v4/vault</strong>
+            <span>Block 1661163 ↗</span>
           </a>
-          <a class="proof-link" href="https://onyx.testnets.gno.land/r/g1ww8skjy9zvn6wg4pcky8r6pktk3jmhw8xw0u38/signet/v3/vault:alice" target="_blank" rel="noreferrer">
+          <a class="proof-link" href="https://onyx.testnets.gno.land/r/g1ww8skjy9zvn6wg4pcky8r6pktk3jmhw8xw0u38/signet/v4/vault:alice" target="_blank" rel="noreferrer">
             <strong>Live ES256 Proofs (11 Txs)</strong>
-            <span>Block 1661064 ↗</span>
+            <span>onyx-1 live ↗</span>
           </a>
         </div>
       </div>
     </section>
 
     <footer>
-      <span>Signet v3 · Pure-Gno secp256r1 &amp; WebAuthn Protocol</span>
-      <span>gno.land/r/g1ww8skjy9zvn6wg4pcky8r6pktk3jmhw8xw0u38/signet/v3/vault</span>
+      <span>Signet v4 · Pure-Gno secp256r1 &amp; WebAuthn Protocol</span>
+      <span>gno.land/r/g1ww8skjy9zvn6wg4pcky8r6pktk3jmhw8xw0u38/signet/v4/vault</span>
     </footer>
   </main>
 
   <script>
     const RPC = "https://rpc.latest.testnets.gno.land";
-    const VAULT = "gno.land/r/g1ww8skjy9zvn6wg4pcky8r6pktk3jmhw8xw0u38/signet/v3/vault";
+    const VAULT = "gno.land/r/g1ww8skjy9zvn6wg4pcky8r6pktk3jmhw8xw0u38/signet/v4/vault";
     let createdCredId = null;
     let createdPubHex = null;
     let lastAssertionPayload = null;
-    let liveDomainPrefix = `signet:v3:onyx-1:${VAULT}:`;
+    let lastBatchPayload = null;
+    let lastSessionPayload = null;
+    let liveDomainPrefix = `signet:v4:onyx-1:${VAULT}:`;
 
+    const utf8Decoder = new TextDecoder();
     const toHex = (buf) => Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
     const strToHex = (s) => toHex(new TextEncoder().encode(s));
+    function base64ToUtf8(b64) {
+      if (!b64) return "";
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return utf8Decoder.decode(bytes);
+    }
 
     function el(tag, className, text) {
       const node = document.createElement(tag);
@@ -598,7 +648,7 @@
       const res = await fetch(url);
       const j = await res.json();
       const b64 = j?.result?.response?.ResponseBase?.Data || "";
-      const decoded = atob(b64).trim();
+      const decoded = base64ToUtf8(b64).trim();
       const m = decoded.match(/^\((".*")\s+string\)$/s);
       return m ? JSON.parse(m[1]) : decoded;
     }
@@ -612,7 +662,7 @@
         ]);
         const stats = JSON.parse(statsRaw);
         const accts = JSON.parse(acctsRaw);
-        if (domRaw && domRaw.startsWith("signet:v3:")) {
+        if (domRaw && domRaw.startsWith("signet:v4:")) {
           liveDomainPrefix = domRaw;
         }
         document.getElementById("st-accts").textContent = stats.accounts;
@@ -686,7 +736,7 @@
         }],
         gasFee: 1000000,
         gasWanted,
-        memo: "Signet v2 WebAuthn"
+        memo: "Signet v4 WebAuthn"
       });
       if (res?.status !== "success") {
         throw new Error(res?.message || "Transaction rejected or failed");
@@ -797,6 +847,124 @@
         out.textContent = "Broadcasting hardware ES256 assertion to onyx-1...";
         const hash = await adenaCall("ExecuteTransfer", [p.id, p.to, p.amt, p.memo, p.adHex, p.cdStr, p.sigHex], "", 900000000);
         out.textContent = `✓ Passkey Transfer Executed Live on onyx-1!\nAccount: ${p.id}\nAmount : ${p.amt} ugnot\nTxHash : ${hash}`;
+        await loadLive();
+      } catch (err) {
+        out.textContent = "Broadcast: " + err.message;
+      }
+    });
+
+    async function fetchLiveNonce(id) {
+      try {
+        const acctRaw = await qeval(`GetAccountJSON(${JSON.stringify(id)})`);
+        const acctObj = JSON.parse(acctRaw);
+        if (acctObj && typeof acctObj.nonce === "number") return acctObj.nonce;
+      } catch {}
+      return 0;
+    }
+
+    document.getElementById("btn-sign-batch").addEventListener("click", async () => {
+      const out = document.getElementById("batch-out");
+      const bBtn = document.getElementById("btn-broadcast-batch");
+      if (!createdCredId) {
+        out.textContent = "Generate a hardware Passkey in the first tab first.";
+        return;
+      }
+      try {
+        const id = (document.getElementById("acct-id").value.trim() || "judge_enclave").toLowerCase();
+        const recips = document.getElementById("batch-recips").value.split(",").map(s => s.trim()).filter(Boolean).join(",");
+        const amts = document.getElementById("batch-amts").value.split(",").map(s => s.trim()).filter(Boolean).join(",");
+        const nonce = await fetchLiveNonce(id);
+        const msg = `${liveDomainPrefix}batch_transfer:${id}:${nonce}:${recips}:${amts}:web-batch`;
+        const chBuf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(msg));
+        const assertion = await navigator.credentials.get({
+          publicKey: {
+            challenge: chBuf,
+            rpId: location.hostname,
+            allowCredentials: [{ type: "public-key", id: createdCredId }],
+            userVerification: "required",
+            timeout: 60000
+          }
+        });
+        const adHex = toHex(assertion.response.authenticatorData);
+        const cdStr = utf8Decoder.decode(assertion.response.clientDataJSON);
+        const sigHex = toHex(assertion.response.signature);
+        lastBatchPayload = { id, recips, amts, memo: "web-batch", adHex, cdStr, sigHex };
+        bBtn.style.display = "inline-flex";
+        out.textContent =
+          `✓ Atomic Batch Assertion Signed (Nonce: ${nonce})\n` +
+          `Recipients: ${recips}\n` +
+          `Amounts   : ${amts}\n` +
+          `DER Sig   : ${sigHex}`;
+      } catch (err) {
+        out.textContent = "Batch sign error: " + err.message;
+      }
+    });
+
+    document.getElementById("btn-broadcast-batch").addEventListener("click", async () => {
+      const out = document.getElementById("batch-out");
+      if (!lastBatchPayload) return;
+      try {
+        const p = lastBatchPayload;
+        out.textContent = "Broadcasting ExecuteBatchTransfer to onyx-1...";
+        const hash = await adenaCall("ExecuteBatchTransfer", [p.id, p.recips, p.amts, p.memo, p.adHex, p.cdStr, p.sigHex], "", 900000000);
+        out.textContent = `✓ Atomic Batch Transfer Executed Live on onyx-1!\nTxHash: ${hash}`;
+        await loadLive();
+      } catch (err) {
+        out.textContent = "Broadcast: " + err.message;
+      }
+    });
+
+    document.getElementById("btn-sign-session").addEventListener("click", async () => {
+      const out = document.getElementById("session-out");
+      const bBtn = document.getElementById("btn-broadcast-session");
+      if (!createdCredId) {
+        out.textContent = "Generate a hardware Passkey in the first tab first.";
+        return;
+      }
+      try {
+        const id = (document.getElementById("acct-id").value.trim() || "judge_enclave").toLowerCase();
+        const keyId = (document.getElementById("sess-id").value.trim() || "agent1").toLowerCase();
+        const allowance = String(parseInt(document.getElementById("sess-cap").value.trim(), 10) || 500000);
+        const maxPerTx = String(Math.floor(Number(allowance) / 2) || 250000);
+        const expiry = "99999999";
+        // Generate ephemeral 32-byte Ed25519 session public key
+        const edKeyBytes = crypto.getRandomValues(new Uint8Array(32));
+        const edPubHex = toHex(edKeyBytes);
+        const nonce = await fetchLiveNonce(id);
+        const msg = `${liveDomainPrefix}add_session:${id}:${nonce}:${keyId}:${edPubHex}:${maxPerTx}:${allowance}:${expiry}`;
+        const chBuf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(msg));
+        const assertion = await navigator.credentials.get({
+          publicKey: {
+            challenge: chBuf,
+            rpId: location.hostname,
+            allowCredentials: [{ type: "public-key", id: createdCredId }],
+            userVerification: "required",
+            timeout: 60000
+          }
+        });
+        const adHex = toHex(assertion.response.authenticatorData);
+        const cdStr = utf8Decoder.decode(assertion.response.clientDataJSON);
+        const sigHex = toHex(assertion.response.signature);
+        lastSessionPayload = { id, keyId, edPubHex, maxPerTx, allowance, expiry, adHex, cdStr, sigHex };
+        bBtn.style.display = "inline-flex";
+        out.textContent =
+          `✓ Scoped Session Key Authorized by Passkey (Nonce: ${nonce})\n` +
+          `Key ID   : ${keyId}\n` +
+          `Ed25519  : ${edPubHex}\n` +
+          `MaxPerTx : ${maxPerTx} ugnot · Allowance: ${allowance} ugnot`;
+      } catch (err) {
+        out.textContent = "Session sign error: " + err.message;
+      }
+    });
+
+    document.getElementById("btn-broadcast-session").addEventListener("click", async () => {
+      const out = document.getElementById("session-out");
+      if (!lastSessionPayload) return;
+      try {
+        const p = lastSessionPayload;
+        out.textContent = "Broadcasting AddSessionKey to onyx-1...";
+        const hash = await adenaCall("AddSessionKey", [p.id, p.keyId, p.edPubHex, p.maxPerTx, p.allowance, p.expiry, p.adHex, p.cdStr, p.sigHex], "", 900000000);
+        out.textContent = `✓ Session Key Added Live on onyx-1!\nKey ID: ${p.keyId}\nTxHash: ${hash}`;
         await loadLive();
       } catch (err) {
         out.textContent = "Broadcast: " + err.message;

@@ -4,7 +4,7 @@
 // strictly validates top-level clientDataJSON fields (type, base64url challenge binding,
 // origin binding, crossOrigin == false rejection, duplicate-key rejection),
 // computes SHA-256(authenticatorData || SHA-256(clientDataJSON)), and verifies
-// hardware signatures over both COSE ES256 (NIST P-256 via p/signet/v2/p256) and
+// hardware signatures over both COSE ES256 (NIST P-256 via p/signet/v3/p256) and
 // COSE EdDSA (Ed25519 via native crypto/ed25519).
 package webauthn
 

@@ -24,11 +24,12 @@ import (
 )
 
 const (
-	DefaultDenom        = "ugnot"
-	MaxGuardians        = 5
-	MaxBatchRecipients  = 10
-	MaxAuditLogs        = 40
-	RecoveryDelayBlocks = 20 // Mandatory timelock blocks between 2-of-N quorum and ExecuteRecovery
+	DefaultDenom          = "ugnot"
+	MaxGuardians          = 5
+	MaxBatchRecipients    = 10
+	MaxSessionsPerAccount = 32
+	MaxAuditLogs          = 40
+	RecoveryDelayBlocks   = 20 // Testnet-tuned timelock (~40-100s on onyx-1; mainnet recommended: 17280 blocks / ~24h)
 )
 
 type SessionKey struct {
@@ -110,7 +111,7 @@ func domainPrefix() string {
 	if cid == "" {
 		cid = chainID
 	}
-	return "signet:v3:" + cid + ":" + realmPkgPath + ":"
+	return "signet:v4:" + cid + ":" + realmPkgPath + ":"
 }
 
 // GetDomainPrefix returns the active dynamic chain-ID + realm-path domain separation prefix.
@@ -585,6 +586,9 @@ func AddSessionKey(
 		panic("account not found")
 	}
 	keyID = validateAccountID(keyID)
+	if len(acct.SessionOrder) >= MaxSessionsPerAccount {
+		panic("maximum session keys per account reached")
+	}
 	if _, exists := acct.Sessions[keyID]; exists {
 		panic("session key ID already exists")
 	}
@@ -843,6 +847,14 @@ func ApproveRecovery(cur realm, accountID string, newAlg int, newPubKeyHex strin
 	if votes < 2 {
 		appendAudit(acct, "RecoveryVote", "1/2 votes for key rotation", "guardian")
 		return false
+	}
+
+	// Prevent timelock-reset griefing: if this exact canonical proposal is already queued,
+	// preserve the original QueuedHeight and ExecutableHeight.
+	if acct.PendingRecovery != nil &&
+		acct.PendingRecovery.NewAlg == newAlg &&
+		acct.PendingRecovery.NewPubKeyHex == canonHex {
+		return true
 	}
 
 	now := runtime.ChainHeight()

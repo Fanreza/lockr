@@ -1,7 +1,7 @@
 export const DEFAULT_CONFIG = {
   rpcUrl: "https://rpc.latest.testnets.gno.land:443",
   chainId: "onyx-1",
-  vaultPath: "gno.land/r/g1ww8skjy9zvn6wg4pcky8r6pktk3jmhw8xw0u38/signet/v3/vault",
+  vaultPath: "gno.land/r/g1ww8skjy9zvn6wg4pcky8r6pktk3jmhw8xw0u38/signet/v4/vault",
   gnowebUrl: "https://onyx.testnets.gno.land",
 };
 
@@ -40,20 +40,26 @@ function unquote(raw) {
   return inner;
 }
 
+const P256_SPKI_PREFIX_HEX = "3059301306072a8648ce3d020106082a8648ce3d03010703420004";
+
 /**
  * Extracts the 65-byte uncompressed SEC1 NIST P-256 public key (0x04 || X || Y)
- * from a browser WebAuthn `response.getPublicKey()` SPKI DER buffer.
+ * from a browser WebAuthn `response.getPublicKey()` SPKI DER buffer (91 bytes)
+ * or raw 65-byte uncompressed SEC1 buffer.
  */
 export function extractP256PublicKeyFromSPKI(spkiInput) {
   const bytes = spkiInput instanceof Uint8Array ? spkiInput : new Uint8Array(spkiInput);
-  if (bytes.length < 65) {
-    throw new Error("SPKI buffer too short for uncompressed NIST P-256 key");
+  if (bytes.length === 91) {
+    const prefixHex = bytesToHex(bytes.slice(0, 27));
+    if (prefixHex !== P256_SPKI_PREFIX_HEX) {
+      throw new Error("Invalid NIST P-256 SPKI DER header (expected id-ecPublicKey / prime256v1 OID)");
+    }
+    return bytesToHex(bytes.slice(26));
   }
-  const tail = bytes.slice(bytes.length - 65);
-  if (tail[0] !== 0x04) {
-    throw new Error("SPKI key does not end with 0x04 uncompressed SEC1 point");
+  if (bytes.length === 65 && bytes[0] === 0x04) {
+    return bytesToHex(bytes);
   }
-  return bytesToHex(tail);
+  throw new Error("Expected 91-byte P-256 SPKI DER or 65-byte uncompressed SEC1 key");
 }
 
 /**

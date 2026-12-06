@@ -8,12 +8,12 @@ const client = new SignetClient();
 export const TOOLS = [
   {
     name: "signet_get_stats",
-    description: "Fetch live Signet v2 Passkey Smart Account protocol stats from Gno.land onyx-1.",
+    description: "Fetch live Signet v4 Passkey Smart Account protocol stats from Gno.land onyx-1.",
     inputSchema: { type: "object", properties: {} },
   },
   {
     name: "signet_get_domain_prefix",
-    description: "Fetch the active chain-ID + realm-path domain separation prefix for Signet v2 challenges.",
+    description: "Fetch the active chain-ID + realm-path domain separation prefix for Signet v4 challenges.",
     inputSchema: { type: "object", properties: {} },
   },
   {
@@ -46,7 +46,7 @@ export const TOOLS = [
   },
   {
     name: "signet_build_relayer_tx",
-    description: "Build a ready-to-broadcast gnokey relayer command for any Signet v2 vault function.",
+    description: "Build a ready-to-broadcast gnokey relayer command for any Signet v4 vault function.",
     inputSchema: {
       type: "object",
       properties: {
@@ -60,7 +60,7 @@ export const TOOLS = [
   },
   {
     name: "signet_render_vault",
-    description: "Fetch native gnoweb Markdown rendering of Signet v2 vault or a specific Passkey account.",
+    description: "Fetch native gnoweb Markdown rendering of Signet v4 vault or a specific Passkey account.",
     inputSchema: {
       type: "object",
       properties: { path: { type: "string" } },
@@ -77,7 +77,7 @@ export async function handleRpcMessage(msg) {
       result: {
         protocolVersion: "2024-11-05",
         capabilities: { tools: {} },
-        serverInfo: { name: "signet-mcp", version: "2.0.0" },
+        serverInfo: { name: "signet-mcp", version: "4.0.0" },
       },
     };
   }

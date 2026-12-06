@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { handleRpcMessage, TOOLS } from "./server.mjs";
 
-test("Signet v3 MCP server supports initialize, all 7 tools, and error handling against live onyx-1", async () => {
+test("Signet v4 MCP server supports initialize, all 7 tools, and error handling against live onyx-1", async () => {
   assert.equal(TOOLS.length, 7);
 
   // 1. initialize
@@ -29,7 +29,7 @@ test("Signet v3 MCP server supports initialize, all 7 tools, and error handling 
     params: { name: "signet_get_domain_prefix", arguments: {} },
   });
   const dom = JSON.parse(domRes.result.content[0].text);
-  assert.ok(dom.domainPrefix.startsWith("signet:v3:onyx-1:"));
+  assert.ok(dom.domainPrefix.startsWith("signet:v4:onyx-1:"));
 
   // 5. signet_list_accounts
   const acctsRes = await handleRpcMessage({

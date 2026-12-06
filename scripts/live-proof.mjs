@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Signet v2 live deployment & end-to-end cryptographic proof runner for Gno.land (onyx-1).
+ * Signet v4 live deployment & end-to-end cryptographic proof runner for Gno.land (onyx-1).
  *
  * Environment variables (never commit secrets):
  *   GNOKEY_BIN       Path to gnokey binary (default: "gnokey" on PATH)
@@ -26,8 +26,8 @@ const NAMESPACE = process.env.SIGNET_NAMESPACE || "g1ww8skjy9zvn6wg4pcky8r6pktk3
 
 const P256_PATH = `gno.land/p/${NAMESPACE}/signet/v3/p256`;
 const WEBAUTHN_PATH = `gno.land/p/${NAMESPACE}/signet/v3/webauthn`;
-const VAULT_PATH = `gno.land/r/${NAMESPACE}/signet/v3/vault`;
-const DOMAIN = `signet:v3:${CHAIN_ID}:${VAULT_PATH}:`;
+const VAULT_PATH = `gno.land/r/${NAMESPACE}/signet/v4/vault`;
+const DOMAIN = `signet:v4:${CHAIN_ID}:${VAULT_PATH}:`;
 
 const BOB = "g1akeqsvhucjt8gf5yupyzjxsjd29wv8fayng37c";
 const CHARLIE = "g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5";
@@ -139,7 +139,10 @@ if (mode === "--deploy") {
   addPkg("gno/p/signet/p256", P256_PATH);
   addPkg("gno/p/signet/webauthn", WEBAUTHN_PATH);
   addPkg("gno/r/signet/vault", VAULT_PATH);
-  console.log("\nAll 3 Signet v2 packages deployed cleanly!");
+  console.log("\nAll 3 Signet v4 packages deployed cleanly!");
+} else if (mode === "--deploy-vault") {
+  addPkg("gno/r/signet/vault", VAULT_PATH);
+  console.log("\nSignet v4 vault deployed cleanly!");
 } else {
   const ec = crypto.generateKeyPairSync("ec", { namedCurve: "prime256v1" });
   const ecSpki = ec.publicKey.export({ type: "spki", format: "der" });
@@ -221,5 +224,5 @@ if (mode === "--deploy") {
     gasWanted: "50000000",
   });
 
-  console.log("\nALL 10 LIVE ONYX-1 PROOFS EXECUTED SUCCESSFULLY!");
+  console.log("\nALL 11 LIVE ONYX-1 PROOFS EXECUTED SUCCESSFULLY!");
 }

@@ -170,7 +170,7 @@ func Render(path string) string {
 	}
 
 	var b strings.Builder
-	b.WriteString("# Signet v3: Native Passkey Smart Accounts on Gno.land\n\n")
+	b.WriteString("# Signet v4: Native Passkey Smart Accounts on Gno.land\n\n")
 	b.WriteString("Pure-Gno **NIST P-256 (`secp256r1`)** & **Ed25519** W3C WebAuthn / FIDO2 Smart Accounts, Atomic Batch Transfers, Scoped Revocable Session Keys, and Timelocked 2-of-N Guardian Recovery.\n\n")
 	b.WriteString("| Passkey Accounts | Verified Transfers | Total Volume |\n")
 	b.WriteString("| :---: | :---: | :---: |\n")

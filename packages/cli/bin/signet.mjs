@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { SignetClient, buildGnokeyCallArgs } from "../../sdk/index.mjs";
+import { SignetClient, buildGnokeyCallArgs, formatShellCommand } from "../../sdk/index.mjs";
 
 const client = new SignetClient();
 const args = process.argv.slice(2);
@@ -7,7 +7,7 @@ const cmd = args[0];
 
 async function main() {
   if (!cmd || cmd === "-h" || cmd === "--help") {
-    console.log(`Signet CLI v2 (Native WebAuthn P-256 & Ed25519 Smart Accounts on Gno.land onyx-1)
+    console.log(`Signet CLI v4 (Native WebAuthn P-256 & Ed25519 Smart Accounts on Gno.land onyx-1)
 
 Usage:
   signet stats
@@ -46,7 +46,7 @@ Usage:
   }
   if (cmd === "build-tx") {
     const cliArgs = buildGnokeyCallArgs({ func: args[1], args: args.slice(2) });
-    console.log("gnokey " + cliArgs.map((a) => (a.includes(" ") ? JSON.stringify(a) : a)).join(" "));
+    console.log(formatShellCommand("gnokey", cliArgs));
     return;
   }
   console.error("Unknown command:", cmd);
