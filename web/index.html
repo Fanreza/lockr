@@ -296,7 +296,6 @@
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
-      max-width: 260px;
     }
     .key-status {
       font-family: var(--mono);
@@ -376,7 +375,8 @@
       font-size: 11.5px;
       line-height: 1.6;
       white-space: pre-wrap;
-      word-break: break-all;
+      overflow-wrap: anywhere;
+      word-break: normal;
       max-height: 165px;
       overflow-y: auto;
     }
@@ -545,7 +545,7 @@
     }
     .bench-row {
       display: grid;
-      grid-template-columns: 280px 1fr 180px;
+      grid-template-columns: 280px 1fr 220px;
       gap: 18px;
       align-items: center;
       padding: 13px 0;
@@ -574,6 +574,7 @@
       font-family: var(--mono);
       font-size: 12.5px;
       font-variant-numeric: tabular-nums;
+      white-space: nowrap;
       color: var(--ink-2);
     }
     .bench-row.best .bench-val { color: var(--jade); font-weight: 600; }
@@ -750,7 +751,7 @@
               </div>
               <div style="min-width:0">
                 <div class="key-meta-title" id="kp-title">Hardware Enclave Ready</div>
-                <div class="key-meta-sub" id="kp-sub">No P-256 credential created in this session</div>
+                <div class="key-meta-sub" id="kp-sub">No hardware key in this session</div>
               </div>
             </div>
             <div class="key-status" id="kp-status">IDLE</div>
@@ -1298,13 +1299,16 @@
 pk, ok := p256.ParsePubKey(rawPubBytes)
 comb, ok := p256.BuildCombTable(pk.X, pk.Y)
 
-// Verify TouchID / Windows Hello assertion on-chain (~479M gas)
-parsed, err := webauthn.VerifyP256Assertion(nil, nil, comb, assertion, webauthn.VerifyOptions{
+// Verify TouchID / Windows Hello assertion (~479M gas)
+opts := webauthn.VerifyOptions{
     ExpectedRPID:      "app.example.com",
     ExpectedOrigin:    "https://app.example.com",
     ExpectedChallenge: challenge32Bytes,
     RequireUV:         true,
-})`,
+}
+parsed, err := webauthn.VerifyP256Assertion(
+    nil, nil, comb, assertion, opts,
+)`,
       sdk: `import {
   SignetClient,
   extractP256PublicKeyFromSPKI,
