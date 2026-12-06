@@ -1,50 +1,53 @@
-# Signet v2 Security Architecture & Threat Model
+# Signet v3 Security Architecture & Threat Model
 
-This document details the cryptographic guarantees, WebAuthn verification rules, and smart-account invariants enforced on-chain by Signet v2 (`p/signet/v2/p256`, `p/signet/v2/webauthn`, and `r/signet/v2/vault`).
+This document details the cryptographic guarantees, fail-closed WebAuthn verification rules, and smart-account invariants enforced on-chain by Signet v3 (`p/signet/v3/p256`, `p/signet/v3/webauthn`, and `r/signet/v3/vault`).
 
 ---
 
-## 1. Pure-Gno NIST P-256 (`p/signet/v2/p256`)
+## 1. Pure-Gno NIST P-256 (`p/signet/v3/p256`)
 
 - **Curve Membership & Infinity Guards:** `ParseUncompressedPubKey` and `IsOnCurveBytes` reject `x >= P`, `y >= P`, point at infinity `(0, 0)`, invalid SEC1 prefixes, and any point failing `y^2 == x^3 - 3x + b (mod P)`.
+- **Uninitialized `CombTable` Guard:** `VerifyWithComb` rejects both `nil` and uninitialized zero-value `&CombTable{}` (`pts[1] == (0, 0)`).
 - **Scalar & Digest Range Checks:** `Verify` and `VerifyWithComb` reject `r == 0`, `r >= N`, `s == 0`, `s >= N`, and non-32-byte digests. Digests with `z >= N` are reduced via single-subtraction `subRaw(z, nLimbs)` (exact since `2^256 < 2*N`).
 - **Strict ASN.1 DER Parsing:** `ParseDERSignature` rejects trailing bytes, wrong outer tags, negative integers (missing `0x00` sign byte when MSB is set), unnecessary leading `0x00` padding, and truncated encodings.
-- **ECDSA Low-S Handling (Explicit Code Alignment):**
-  - `p/signet/v2/p256` provides `IsLowS`, `NormalizeS`, `VerifyLowS`, `VerifyLowSWithComb`, `VerifyDERLowS`, and `VerifyDERLowSWithComb` for callers that require canonical low-S.
-  - Because hardware authenticators (Apple Secure Enclave, Windows TPM, Android Keystore) natively emit both high-S and low-S DER signatures in `navigator.credentials.get()`, `webauthn.VerifyP256Assertion` uses `VerifyDERWithComb` / `VerifyDER`. Replay of any malleable signature `(r, N - s)` is completely prevented at the vault layer by atomic `acct.Nonce++` and `SignCount` progression.
+- **ECDSA Low-S Handling:** `p256` exports `IsLowS`, `NormalizeS`, `VerifyLowS`, `VerifyLowSWithComb`, `VerifyDERLowS`, and `VerifyDERLowSWithComb`. Because hardware authenticators (Apple Secure Enclave, Windows TPM, Android Keystore) natively emit both high-S and low-S DER signatures in `navigator.credentials.get()`, `webauthn.VerifyP256Assertion` uses `VerifyDERWithComb` / `VerifyDER`. Replay of malleable `(r, N - s)` signatures is blocked at the vault layer by atomic `acct.Nonce++` and monotonic `SignCount`.
 - **Immutability:** Pure packages (`p/...`) never mutate package-level state post-`init()`. All serialization uses stack-allocated `[32]byte` buffers.
 
 ---
 
-## 2. W3C WebAuthn / FIDO2 Verification (`p/signet/v2/webauthn`)
+## 2. Fail-Closed W3C WebAuthn / FIDO2 Verification (`p/signet/v3/webauthn`)
 
+- **Fail-Closed Parameter Validation:** Empty `ExpectedRPID`, empty `ExpectedOrigin`, or empty `ExpectedChallenge` are strictly rejected with explicit errors (never silently skipped).
 - **Strict Top-Level JSON Scanner:** `parseClientDataObject` walks `clientDataJSON` in a single pass, enforcing:
-  - **Duplicate key rejection:** Prevents JSON key-shadowing attacks (`{"type":"webauthn.create","type":"webauthn.get"}`).
-  - **Nesting isolation:** Nested objects/arrays (such as `tokenBinding`) are skipped at depth `>= 1` so nested fields cannot spoof top-level `type`, `challenge`, `origin`, or `crossOrigin`.
-  - **Iframe / Clickjacking Protection (W3C §7.2):** Any assertion with `"crossOrigin":true` (or non-boolean `crossOrigin`) is strictly rejected.
-  - **Escape & Envelope Strictness:** Rejects unescaped control characters, `\uXXXX` unicode escapes, and trailing bytes after `}`.
+  - Duplicate key rejection (prevents JSON key-shadowing attacks).
+  - Nesting isolation (nested objects like `tokenBinding` cannot spoof top-level `type`, `challenge`, `origin`, or `crossOrigin`).
+  - Iframe / Clickjacking protection (W3C §7.2): `"crossOrigin":true` or non-boolean `crossOrigin` is strictly rejected.
+  - Strict escape & envelope checks: rejects unescaped control chars, `\uXXXX` unicode escapes, and trailing bytes after `}`.
 - **Phishing & Hardware Flag Enforcement:** Enforces exact `SHA-256(rpId) == authenticatorData[0:32]`, exact `origin` match, `type == "webauthn.get"`, `FlagUserPresent (0x01)`, and `FlagUserVerified (0x04)` when `RequireUV == true`.
 
 ---
 
-## 3. Smart Account Vault Invariants (`r/signet/v2/vault`)
+## 3. Smart Account Vault Invariants (`r/signet/v3/vault`)
 
-1. **Cross-Realm Deposit / Drain Protection:** Both `CreateAccount` and `Deposit` strictly enforce `cur.Previous().IsUserCall()` before reading `unsafe.OriginSend()`, preventing any intermediary realm from spoofing `OriginSend()` against existing vault balances.
-2. **Chain-ID & Realm-Path Domain Separation:** Every Passkey challenge and Ed25519 session message is prefixed with `signet:v2:<runtime.ChainID()>:<VaultPkgPath>:`, preventing cross-chain and cross-deployment signature replay.
-3. **Hardware Clone Detection (`SignCount` Rollback Protection):** Once `acct.LastSignCount > 0`, any subsequent assertion with `parsed.SignCount <= acct.LastSignCount` (including `parsed.SignCount == 0`) panics immediately.
-4. **Checks-Effects-Interactions (CEI):** All state updates (`acct.Nonce++`, `acct.BalanceUgnot -= total`, `sk.Spent += amount`) execute strictly after cryptographic verification and strictly before `banker.SendCoins`.
-5. **Overflow-Safe Session Allowances & Revocation:** `ExecuteSessionTransfer` checks `amountUgnot > sk.Allowance-sk.Spent` (overflow-safe), enforces `MaxPerTx` and `ExpiryHeight`, and rejects revoked keys. Owners can revoke any session key via `RevokeSessionKey`.
-6. **Guardian Recovery Hardening:**
-   - `ConfigureGuardians` strictly rejects `< 2` or `> 5` guardians, invalid addresses, or duplicates (zero silent truncation) and signs over the canonical normalized list.
-   - `CancelRecovery` lets the Passkey owner wipe pending guardian votes.
-   - `ApproveRecovery` requires 2 distinct configured guardians voting for the exact same `(newAlg, newPubKeyHex)` and **automatically revokes all active session keys** upon key rotation.
+1. **Cross-Realm Deposit / Drain Protection:** Both `CreateAccount` and `Deposit` strictly enforce `cur.Previous().IsUserCall()` before reading `unsafe.OriginSend()`.
+2. **Dynamic Chain-ID & Realm-Path Domain Separation:** `init(cur realm)` captures `cur.PkgPath()` and `runtime.ChainID()` dynamically (zero hardcoded namespace paths), prefixing every Passkey challenge and session message with `signet:v3:<chainID>:<pkgPath>:`.
+3. **Hardware Clone Detection (`SignCount` Rollback Protection):** Once `acct.LastSignCount > 0`, any subsequent assertion with `parsed.SignCount <= acct.LastSignCount` (including `0`) panics immediately.
+4. **Canonical Batch & Key Normalization:**
+   - `parseStrictBatch` canonicalizes whitespace identically in both `ComputeBatchTransferChallengeHex` and `ExecuteBatchTransfer`.
+   - `parseAndCanonicalizePubKey` canonicalizes both 64-byte (`X||Y`) and 65-byte (`04||X||Y`) ES256 keys to canonical 65-byte SEC1 hex, preventing guardian vote splitting.
+5. **Timelocked 2-of-N Guardian Recovery & Auto-Session Revocation:**
+   - `ConfigureGuardians` strictly rejects `< 2` or `> 5` guardians, invalid addresses, or duplicates (zero silent truncation).
+   - `ApproveRecovery` stores at most 1 active vote per guardian (`GuardianChoice` map, preventing map bloat). Reaching 2-of-N quorum queues `PendingRecovery` with a mandatory `RecoveryDelayBlocks = 20` block timelock.
+   - `CancelRecovery` lets the Passkey owner abort any queued `PendingRecovery` and clear all votes during the timelock window.
+   - `ExecuteRecovery` finalizes rotation only when `runtime.ChainHeight() >= ExecutableHeight` and **automatically revokes all active session keys**.
+6. **Markdown Injection & Query Gas Safety:** `CreateAccount` rejects backticks, angle brackets, brackets, quotes, backslashes, and control characters in `rpID`/`origin`, `render.gno` sanitizes Markdown output, and `ListAccountsJSON()` / `Render("")` are bounded to `MaxPageSize = 50` with `ListAccountsPaginatedJSON(offset, limit)` for pagination.
 
 ---
 
-## 4. Test Coverage
+## 4. Automated Test Coverage
 
-- **25 Pure-Gno Tests (`gno test -v ./...`):**
-  - `p/signet/v2/p256` (9 tests): field arithmetic, RFC 6979 A.2.5 vectors, `z >= N`, `Q == -G`, Wycheproof scalar/curve/DER adversarial rejections, `CombTable` equivalence & Low-S.
-  - `p/signet/v2/webauthn` (8 tests): `crossOrigin:true`, duplicate keys, nested object spoofing, unicode escapes, trailing garbage, phishing RP ID/origin, missing UP/UV, full ES256 & Ed25519 assertions.
-  - `r/signet/v2/vault` (8 suites, 45+ assertions): full ES256 & Ed25519 lifecycles, batch transfers, cross-realm drain attacks, nonce replay, `SignCount` rollback to 0 & equal, `crossOrigin:true`, domain separation, session caps/allowance/revocation/auto-revoke on recovery, guardian security & strict validation.
-- **Live Integration Tests:** `packages/sdk/sdk.test.mjs` (5 tests) and `packages/mcp/mcp.test.mjs` (1 suite) verified against live `onyx-1`.
+- **26 Pure-Gno Tests (`gno test -v ./...`):**
+  - `p/signet/v3/p256` (9 tests): field arithmetic, RFC 6979 A.2.5, `z >= N`, `Q == -G`, Wycheproof scalar/curve/DER rejections, `CombTable` equivalence, `VerifyDERLowSWithComb`, and zero-`CombTable` rejection.
+  - `p/signet/v3/webauthn` (8 tests): fail-closed empty RPID/Origin/Challenge, `crossOrigin:true`, duplicate keys, nested object spoofing, unicode escapes, trailing garbage, phishing RP ID/origin, missing UP/UV, full ES256 & Ed25519 assertions.
+  - `r/signet/v3/vault` (9 suites, 50+ assertions): full ES256 & Ed25519 lifecycles, whitespace-canonicalized batch transfers, cross-realm drain attacks, nonce replay, `SignCount` rollback to 0 & equal, `crossOrigin:true`, domain separation, session caps/allowance/**block-height expiry via `testing.SkipHeights`**/revocation/auto-revoke on `ExecuteRecovery`, 64/65-byte guardian vote merge, premature `ExecuteRecovery` timelock rejection, `CancelRecovery` aborting queued recovery, ES256 key rotation + post-rotation ES256 transfer, Markdown injection rejection, and paginated queries.
+- **Live Integration Tests:** `packages/sdk/sdk.test.mjs` (6 tests, browser-compatible UTF-8/base64) and `packages/mcp/mcp.test.mjs` (full 7-tool + `initialize` + error suite) verified against live `onyx-1`.

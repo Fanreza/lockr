@@ -5,6 +5,8 @@ import (
 	"strings"
 )
 
+const MaxPageSize = 50
+
 func escJSON(s string) string {
 	var b strings.Builder
 	for i := 0; i < len(s); i++ {
@@ -25,6 +27,18 @@ func escJSON(s string) string {
 				b.WriteByte(c)
 			}
 		}
+	}
+	return b.String()
+}
+
+func escMD(s string) string {
+	var b strings.Builder
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if c == '`' || c == '\n' || c == '\r' || c == '<' || c == '>' || c == '[' || c == ']' {
+			continue
+		}
+		b.WriteByte(c)
 	}
 	return b.String()
 }
@@ -77,6 +91,10 @@ func accountJSON(a *Account) string {
 	b.WriteString(`,"txCount":` + strconv.FormatUint(a.TxCount, 10))
 	b.WriteString(`,"guardianCount":` + strconv.Itoa(len(a.Guardians)))
 	b.WriteString(`,"sessionCount":` + strconv.Itoa(len(a.SessionOrder)))
+	b.WriteString(`,"hasPendingRecovery":` + strconv.FormatBool(a.PendingRecovery != nil))
+	if a.PendingRecovery != nil {
+		b.WriteString(`,"recoveryExecutableHeight":` + strconv.FormatInt(a.PendingRecovery.ExecutableHeight, 10))
+	}
 	b.WriteString(`,"domainPrefix":"` + escJSON(domainPrefix()) + `"`)
 	b.WriteString(`,"audit":[`)
 	for i := len(a.Audit) - 1; i >= 0; i-- {
@@ -101,17 +119,32 @@ func GetAccountJSON(accountID string) string {
 	return accountJSON(a)
 }
 
-func ListAccountsJSON() string {
+// ListAccountsPaginatedJSON returns up to MaxPageSize (50) accounts in reverse-registration order.
+func ListAccountsPaginatedJSON(offset, limit int) string {
+	if offset < 0 {
+		offset = 0
+	}
+	if limit <= 0 || limit > MaxPageSize {
+		limit = MaxPageSize
+	}
+	total := len(accountOrder)
 	var b strings.Builder
 	b.WriteByte('[')
-	for i := len(accountOrder) - 1; i >= 0; i-- {
-		if i < len(accountOrder)-1 {
+	written := 0
+	for i := total - 1 - offset; i >= 0 && written < limit; i-- {
+		if written > 0 {
 			b.WriteByte(',')
 		}
 		b.WriteString(accountJSON(accounts[accountOrder[i]]))
+		written++
 	}
 	b.WriteByte(']')
 	return b.String()
+}
+
+// ListAccountsJSON returns the latest 50 accounts (bounded for query gas safety).
+func ListAccountsJSON() string {
+	return ListAccountsPaginatedJSON(0, MaxPageSize)
 }
 
 func Render(path string) string {
@@ -122,35 +155,37 @@ func Render(path string) string {
 			return "# Signet Account Not Found\n"
 		}
 		var b strings.Builder
-		b.WriteString("# Signet Smart Account: `" + a.ID + "`\n\n")
+		b.WriteString("# Signet Smart Account: `" + escMD(a.ID) + "`\n\n")
 		b.WriteString("- **Curve / Alg:** `" + algLabel(a.Alg) + "`\n")
 		b.WriteString("- **Balance:** **" + formatGNOT(a.BalanceUgnot) + "**\n")
 		b.WriteString("- **Nonce:** `" + strconv.FormatUint(a.Nonce, 10) + "` | **SignCount:** `" + strconv.FormatUint(uint64(a.LastSignCount), 10) + "`\n")
-		b.WriteString("- **RP ID / Origin:** `" + a.RPID + "` / `" + a.Origin + "`\n")
+		b.WriteString("- **RP ID / Origin:** `" + escMD(a.RPID) + "` / `" + escMD(a.Origin) + "`\n")
 		b.WriteString("- **Session Keys:** `" + strconv.Itoa(len(a.SessionOrder)) + "` | **Guardians:** `" + strconv.Itoa(len(a.Guardians)) + "`\n\n")
 		b.WriteString("## Verified Activity Log\n\n")
 		for i := len(a.Audit) - 1; i >= 0; i-- {
 			e := a.Audit[i]
-			b.WriteString("- **Block #" + strconv.FormatInt(e.Height, 10) + "** `" + e.Action + "` (" + e.Signer + "): " + e.Detail + "\n")
+			b.WriteString("- **Block #" + strconv.FormatInt(e.Height, 10) + "** `" + escMD(e.Action) + "` (" + escMD(e.Signer) + "): " + escMD(e.Detail) + "\n")
 		}
 		return b.String()
 	}
 
 	var b strings.Builder
-	b.WriteString("# Signet: Native Passkey Smart Accounts on Gno.land\n\n")
-	b.WriteString("Pure-Gno **NIST P-256 (`secp256r1`)** & **Ed25519** W3C WebAuthn / FIDO2 Smart Accounts, Scoped Session Keys, and 2-of-N Guardian Recovery.\n\n")
+	b.WriteString("# Signet v3: Native Passkey Smart Accounts on Gno.land\n\n")
+	b.WriteString("Pure-Gno **NIST P-256 (`secp256r1`)** & **Ed25519** W3C WebAuthn / FIDO2 Smart Accounts, Atomic Batch Transfers, Scoped Revocable Session Keys, and Timelocked 2-of-N Guardian Recovery.\n\n")
 	b.WriteString("| Passkey Accounts | Verified Transfers | Total Volume |\n")
 	b.WriteString("| :---: | :---: | :---: |\n")
 	b.WriteString("| " + strconv.Itoa(len(accountOrder)) + " | " + strconv.FormatUint(totalTxCount, 10) + " | " + formatGNOT(totalVolUgnot) + " |\n\n")
 
-	b.WriteString("## Registered Smart Accounts\n\n")
+	b.WriteString("## Registered Smart Accounts (Latest 50)\n\n")
 	if len(accountOrder) == 0 {
 		b.WriteString("_No Passkey accounts registered yet._\n")
 		return b.String()
 	}
-	for i := len(accountOrder) - 1; i >= 0; i-- {
+	shown := 0
+	for i := len(accountOrder) - 1; i >= 0 && shown < MaxPageSize; i-- {
 		a := accounts[accountOrder[i]]
-		b.WriteString("- **[`" + a.ID + "`](:" + a.ID + ")** · `" + algLabel(a.Alg) + "` · Balance: **" + formatGNOT(a.BalanceUgnot) + "** · Nonce: `" + strconv.FormatUint(a.Nonce, 10) + "`\n")
+		b.WriteString("- **[`" + escMD(a.ID) + "`](:" + escMD(a.ID) + ")** · `" + algLabel(a.Alg) + "` · Balance: **" + formatGNOT(a.BalanceUgnot) + "** · Nonce: `" + strconv.FormatUint(a.Nonce, 10) + "`\n")
+		shown++
 	}
 	return b.String()
 }

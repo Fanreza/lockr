@@ -82,7 +82,7 @@ func BuildCombTable(qxBytes, qyBytes []byte) (*CombTable, bool) {
 
 // VerifyWithComb verifies an ECDSA P-256 signature using a precomputed CombTable in only 64 doublings.
 func VerifyWithComb(tbl *CombTable, digest, rBytes, sBytes []byte) bool {
-	if tbl == nil || len(digest) != 32 {
+	if tbl == nil || (u256IsZero(tbl.pts[1].x) && u256IsZero(tbl.pts[1].y)) || len(digest) != 32 {
 		return false
 	}
 	r, ok1 := u256FromBytes(rBytes)

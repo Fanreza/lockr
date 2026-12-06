@@ -278,10 +278,23 @@ func TestCombTableEquivalenceAndLowS(t *testing.T) {
 	if !VerifyLowSWithComb(tbl, d2[:], r2, s2) {
 		t.Fatalf("VerifyLowSWithComb failed on vector 2")
 	}
-	// Nil table rejected
+	// Nil and uninitialized zero-value CombTable rejected
 	var nilTbl *CombTable
 	if VerifyWithComb(nilTbl, d2[:], r2, s2) {
 		t.Fatalf("nil CombTable accepted")
+	}
+	zeroTbl := &CombTable{}
+	if VerifyWithComb(zeroTbl, d2[:], r2, s2) {
+		t.Fatalf("uninitialized zero CombTable accepted")
+	}
+	// VerifyDERLowSWithComb accepts valid low-S DER and rejects high-S DER
+	derLow := mustHex(t, "3045022100f1abb023518351cd71d881567b1ea663ed3efcf6c5132b354f28d3b0b7d383670220019f4113742a2b14bd25926b49c649155f267e60d3814b4c0cc84250e46f0083")
+	if !VerifyDERLowSWithComb(tbl, d2[:], derLow) {
+		t.Fatalf("VerifyDERLowSWithComb rejected valid low-S DER")
+	}
+	derHigh := mustHex(t, "3046022100efd48b2aacb6a8fd1140dd9cd45e81d69d2c877b56aaf991c34d0ea84eaf3716022100f7cb1c942d657c41d436c7a1b6e29f65f3e900dbb9aff4064dc4ab2f843acda8")
+	if VerifyDERLowSWithComb(tbl, d1[:], derHigh) {
+		t.Fatalf("VerifyDERLowSWithComb accepted high-S DER")
 	}
 	// Tampered digest rejected
 	bad := sha256.Sum256([]byte("wrong"))

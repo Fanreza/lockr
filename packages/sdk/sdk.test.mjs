@@ -9,9 +9,9 @@ import {
 
 const client = new SignetClient();
 
-test("getDomainPrefix returns onyx-1 v2 domain separation prefix", async () => {
+test("getDomainPrefix returns onyx-1 v3 domain separation prefix", async () => {
   const dom = await client.getDomainPrefix();
-  assert.ok(dom.startsWith("signet:v2:onyx-1:"), `unexpected domain prefix: ${dom}`);
+  assert.ok(dom.startsWith("signet:v3:onyx-1:"), `unexpected domain prefix: ${dom}`);
 });
 
 test("getStats returns live Signet v2 protocol metrics from onyx-1", async () => {
@@ -41,6 +41,12 @@ test("computeTransferChallenge returns 32-byte domain-separated SHA-256 hex", as
     "sdk-test"
   );
   assert.match(ch, /^[0-9a-f]{64}$/);
+});
+
+test("listAccountsPaginated returns bounded accounts from onyx-1", async () => {
+  const page = await client.listAccountsPaginated(0, 1);
+  assert.equal(page.length, 1);
+  assert.ok(page[0].id.length >= 3);
 });
 
 test("extractP256PublicKeyFromSPKI and tx builders work cleanly", () => {

@@ -16,7 +16,7 @@ import (
 	"errors"
 	"strings"
 
-	"gno.land/p/g1ww8skjy9zvn6wg4pcky8r6pktk3jmhw8xw0u38/signet/v2/p256"
+	"gno.land/p/g1ww8skjy9zvn6wg4pcky8r6pktk3jmhw8xw0u38/signet/v3/p256"
 )
 
 const (
@@ -78,6 +78,12 @@ type parsedClientData struct {
 // rejects crossOrigin:true (W3C WebAuthn §7.2 iframe/clickjacking protection), and validates
 // type == "webauthn.get", exact base64url challenge match, and exact origin match.
 func VerifyClientData(clientDataJSON []byte, expectedChallenge []byte, expectedOrigin string) error {
+	if len(expectedChallenge) == 0 {
+		return errors.New("expectedChallenge must not be empty")
+	}
+	if expectedOrigin == "" {
+		return errors.New("expectedOrigin must not be empty")
+	}
 	cd, err := parseClientDataObject(string(clientDataJSON))
 	if err != nil {
 		return err
@@ -92,10 +98,8 @@ func VerifyClientData(clientDataJSON []byte, expectedChallenge []byte, expectedO
 		return errors.New("clientDataJSON challenge mismatch")
 	}
 
-	if expectedOrigin != "" {
-		if !cd.hasOrigin || cd.origin != expectedOrigin {
-			return errors.New("clientDataJSON origin mismatch")
-		}
+	if !cd.hasOrigin || cd.origin != expectedOrigin {
+		return errors.New("clientDataJSON origin mismatch")
 	}
 
 	if cd.hasCrossOrigin && cd.crossOrigin {
@@ -170,16 +174,17 @@ func VerifyEd25519Assertion(
 }
 
 func checkAssertionBindings(assertion Assertion, opts VerifyOptions) (*ParsedAuthData, error) {
+	if opts.ExpectedRPID == "" {
+		return nil, errors.New("ExpectedRPID must not be empty")
+	}
 	authData, err := ParseAuthenticatorData(assertion.AuthenticatorData)
 	if err != nil {
 		return nil, err
 	}
 	// Enforce RP ID hash match (anti-phishing domain binding)
-	if opts.ExpectedRPID != "" {
-		wantRP := sha256.Sum256([]byte(opts.ExpectedRPID))
-		if authData.RPIDHash != wantRP {
-			return nil, errors.New("authenticatorData rpIdHash mismatch")
-		}
+	wantRP := sha256.Sum256([]byte(opts.ExpectedRPID))
+	if authData.RPIDHash != wantRP {
+		return nil, errors.New("authenticatorData rpIdHash mismatch")
 	}
 	// Enforce User Present (UP) flag
 	if authData.Flags&FlagUserPresent == 0 {

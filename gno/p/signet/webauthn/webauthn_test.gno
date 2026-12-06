@@ -7,7 +7,7 @@ import (
 	"encoding/hex"
 	"testing"
 
-	"gno.land/p/g1ww8skjy9zvn6wg4pcky8r6pktk3jmhw8xw0u38/signet/v2/p256"
+	"gno.land/p/g1ww8skjy9zvn6wg4pcky8r6pktk3jmhw8xw0u38/signet/v3/p256"
 )
 
 func buildAuthData(rpID string, flags byte, signCount uint32) []byte {
@@ -103,6 +103,13 @@ func TestVerifyClientDataAdversarialFields(t *testing.T) {
 	if err := VerifyClientData(good, ch[:], "https://evil-phish.example"); err == nil {
 		t.Fatalf("wrong origin accepted")
 	}
+	// Fail-closed: empty origin or empty challenge rejected
+	if err := VerifyClientData(good, ch[:], ""); err == nil {
+		t.Fatalf("empty expectedOrigin accepted")
+	}
+	if err := VerifyClientData(good, nil, "https://signet.gno.land"); err == nil {
+		t.Fatalf("empty expectedChallenge accepted")
+	}
 }
 
 func TestCheckAssertionBindingsRejectsPhishingAndMissingFlags(t *testing.T) {
@@ -138,6 +145,13 @@ func TestCheckAssertionBindingsRejectsPhishingAndMissingFlags(t *testing.T) {
 	noUV.AuthenticatorData = buildAuthData("signet.gno.land", FlagUserPresent, 1)
 	if _, err := checkAssertionBindings(noUV, opts); err == nil {
 		t.Fatalf("missing UV flag accepted when RequireUV=true")
+	}
+
+	// Fail-closed: empty ExpectedRPID rejected
+	emptyRP := opts
+	emptyRP.ExpectedRPID = ""
+	if _, err := checkAssertionBindings(good, emptyRP); err == nil {
+		t.Fatalf("empty ExpectedRPID accepted")
 	}
 }
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import readline from "node:readline";
 import { pathToFileURL } from "node:url";
-import { SignetClient, buildGnokeyCallArgs } from "../sdk/index.mjs";
+import { SignetClient, buildGnokeyCallArgs, formatShellCommand } from "../sdk/index.mjs";
 
 const client = new SignetClient();
 
@@ -100,7 +100,7 @@ export async function handleRpcMessage(msg) {
         send: a.send || "",
         keyName: a.keyName || "relayer",
       });
-      data = { command: "gnokey " + cliArgs.join(" "), args: cliArgs };
+      data = { command: formatShellCommand("gnokey", cliArgs), args: cliArgs };
     } else if (name === "signet_render_vault") data = { markdown: await client.renderVault(a.path || "") };
     else throw new Error(`Unknown tool: ${name}`);
 

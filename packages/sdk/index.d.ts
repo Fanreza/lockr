@@ -26,6 +26,8 @@ export interface SignetAccount {
   txCount: number;
   guardianCount: number;
   sessionCount: number;
+  hasPendingRecovery: boolean;
+  recoveryExecutableHeight?: number;
   domainPrefix: string;
   audit: AuditEntry[];
 }
@@ -67,6 +69,8 @@ export function buildGnokeyCallArgs(params: {
   config?: SignetConfig;
 }): string[];
 
+export function formatShellCommand(bin: string, args: string[]): string;
+
 export class SignetClient {
   config: Required<SignetConfig>;
   constructor(config?: SignetConfig);
@@ -75,6 +79,7 @@ export class SignetClient {
   getDomainPrefix(): Promise<string>;
   getStats(): Promise<SignetStats>;
   listAccounts(): Promise<SignetAccount[]>;
+  listAccountsPaginated(offset?: number, limit?: number): Promise<SignetAccount[]>;
   getAccount(accountId: string): Promise<SignetAccount | null>;
   computeTransferChallenge(accountId: string, toAddr: string, amountUgnot: number, memo?: string): Promise<string>;
   computeBatchTransferChallenge(accountId: string, recipientsCSV: string, amountsCSV: string, memo?: string): Promise<string>;

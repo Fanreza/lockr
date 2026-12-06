@@ -24,10 +24,10 @@ const CHAIN_ID = process.env.GNO_CHAIN_ID || "onyx-1";
 const RPC = process.env.GNO_RPC || "https://rpc.latest.testnets.gno.land";
 const NAMESPACE = process.env.SIGNET_NAMESPACE || "g1ww8skjy9zvn6wg4pcky8r6pktk3jmhw8xw0u38";
 
-const P256_PATH = `gno.land/p/${NAMESPACE}/signet/v2/p256`;
-const WEBAUTHN_PATH = `gno.land/p/${NAMESPACE}/signet/v2/webauthn`;
-const VAULT_PATH = `gno.land/r/${NAMESPACE}/signet/v2/vault`;
-const DOMAIN = `signet:v2:${CHAIN_ID}:${VAULT_PATH}:`;
+const P256_PATH = `gno.land/p/${NAMESPACE}/signet/v3/p256`;
+const WEBAUTHN_PATH = `gno.land/p/${NAMESPACE}/signet/v3/webauthn`;
+const VAULT_PATH = `gno.land/r/${NAMESPACE}/signet/v3/vault`;
+const DOMAIN = `signet:v3:${CHAIN_ID}:${VAULT_PATH}:`;
 
 const BOB = "g1akeqsvhucjt8gf5yupyzjxsjd29wv8fayng37c";
 const CHARLIE = "g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5";
@@ -192,12 +192,16 @@ if (mode === "--deploy") {
     gasWanted: "900000000",
   });
 
-  // 5. ConfigureGuardians + CancelRecovery
-  const guardiansCSV = `${BOB},${CHARLIE}`;
+  // 5. ConfigureGuardians (with deployer as Guardian 1 + Bob as Guardian 2) -> ApproveRecovery (1/2 vote) -> CancelRecovery
+  const guardiansCSV = `${NAMESPACE},${BOB}`;
   const ch5 = sha256(Buffer.from(`${DOMAIN}guardians:alice:4:${guardiansCSV}`));
   const s5 = signES256(ec.privateKey, ch5, 5);
   callVault("ConfigureGuardians", ["alice", guardiansCSV, s5.adHex, s5.cd, s5.sigHex], {
     gasWanted: "900000000",
+  });
+
+  callVault("ApproveRecovery", ["alice", "-8", edPassHex], {
+    gasWanted: "50000000",
   });
 
   const ch6 = sha256(Buffer.from(`${DOMAIN}cancel_recovery:alice:5`));

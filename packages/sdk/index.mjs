@@ -1,16 +1,29 @@
 export const DEFAULT_CONFIG = {
   rpcUrl: "https://rpc.latest.testnets.gno.land:443",
   chainId: "onyx-1",
-  vaultPath: "gno.land/r/g1ww8skjy9zvn6wg4pcky8r6pktk3jmhw8xw0u38/signet/v2/vault",
+  vaultPath: "gno.land/r/g1ww8skjy9zvn6wg4pcky8r6pktk3jmhw8xw0u38/signet/v3/vault",
   gnowebUrl: "https://onyx.testnets.gno.land",
 };
 
-function toHex(str) {
-  return Buffer.from(str, "utf8").toString("hex");
-}
+const utf8Encoder = new TextEncoder();
+const utf8Decoder = new TextDecoder();
 
 function bytesToHex(bytes) {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function strToHex(str) {
+  return bytesToHex(utf8Encoder.encode(str));
+}
+
+function base64ToUtf8(b64) {
+  if (!b64) return "";
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) {
+    bytes[i] = bin.charCodeAt(i);
+  }
+  return utf8Decoder.decode(bytes);
 }
 
 function unquote(raw) {
@@ -106,13 +119,23 @@ export function buildGnokeyCallArgs({
   return out;
 }
 
+/**
+ * Shell-quotes a gnokey CLI argument array safely (handles JSON quotes and spaces).
+ */
+export function formatShellCommand(bin, args) {
+  return [
+    bin,
+    ...args.map((a) => (/^[a-zA-Z0-9_./:=+-]+$/.test(a) ? a : `'${String(a).replace(/'/g, `'\\''`)}'`)),
+  ].join(" ");
+}
+
 export class SignetClient {
   constructor(config = {}) {
     this.config = { ...DEFAULT_CONFIG, ...config };
   }
 
   async abciQuery(path, dataStr) {
-    const url = `${this.config.rpcUrl}/abci_query?path="${encodeURIComponent(path)}"&data=0x${toHex(dataStr)}`;
+    const url = `${this.config.rpcUrl}/abci_query?path="${encodeURIComponent(path)}"&data=0x${strToHex(dataStr)}`;
     const res = await fetch(url);
     if (!res.ok) throw new Error(`RPC HTTP ${res.status}`);
     const payload = await res.json();
@@ -121,7 +144,7 @@ export class SignetClient {
       throw new Error(resp?.ResponseBase?.Log || "GnoVM ABCI query error");
     }
     const b64 = resp.ResponseBase?.Data || resp.Value || "";
-    return b64 ? Buffer.from(b64, "base64").toString("utf8") : "";
+    return base64ToUtf8(b64);
   }
 
   async qeval(expr) {
@@ -138,6 +161,10 @@ export class SignetClient {
 
   async listAccounts() {
     return JSON.parse(await this.qeval("ListAccountsJSON()"));
+  }
+
+  async listAccountsPaginated(offset = 0, limit = 50) {
+    return JSON.parse(await this.qeval(`ListAccountsPaginatedJSON(${Number(offset)},${Number(limit)})`));
   }
 
   async getAccount(accountId) {

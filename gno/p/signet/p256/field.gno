@@ -48,7 +48,6 @@ var (
 	feOne = u256{1, 0, 0, 0}
 
 	expTwo       = []byte{2}
-	expOne       = []byte{1}
 	pBytes       []byte
 	pMinus2Bytes []byte
 	nBytes       []byte
