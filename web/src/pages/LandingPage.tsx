@@ -1,57 +1,37 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import {
-  Fingerprint,
-  Check,
-  Copy,
-  ArrowRight,
-  Smartphone,
-  Gamepad2,
-  Bot,
-} from "lucide-react";
+import { Fingerprint, Check, Copy, ArrowRight } from "lucide-react";
 import { BrandMark } from "@/components/BrandMark";
 
-type FlowKey = "login" | "tx" | "session";
-type FeatKey = "auth" | "sessions" | "batch" | "recovery";
+type FlowKey = "create" | "sign";
+type FeatKey = "auth" | "wallet" | "sign";
 type LangKey = "ts" | "gno";
 
 const FLOWS: Record<
   FlowKey,
   {
     label: string;
-    app: string;
     title: string;
     cta: string;
     doneTitle: string;
     doneCta: string;
-    summary?: [string, string];
+    payload?: [string, string];
   }
 > = {
-  login: {
-    label: "Sign In",
-    app: "Acme App",
+  create: {
+    label: "Create Wallet",
     title: "Sign in with Passkey",
     cta: "Continue with TouchID",
-    doneTitle: "Wallet ready",
-    doneCta: "Open Wallet Demo",
-  },
-  tx: {
-    label: "Approve Tx",
-    app: "Acme Pay",
-    title: "Confirm transfer",
-    cta: "Confirm with TouchID",
-    doneTitle: "Transfer confirmed",
+    doneTitle: "Wallet created",
     doneCta: "Try in Live Demo",
-    summary: ["Total", "2.50 GNOT"],
   },
-  session: {
-    label: "1-Click Session",
-    app: "Arena Game",
-    title: "Enable 1-click play",
-    cta: "Authorize Session",
-    doneTitle: "Session active",
-    doneCta: "Test in Live Demo",
-    summary: ["Spend cap", "5.00 GNOT · 24h"],
+  sign: {
+    label: "Sign Request",
+    title: "Approve signature",
+    cta: "Sign with TouchID",
+    doneTitle: "Signature verified",
+    doneCta: "Try in Live Demo",
+    payload: ["Action", "Sign message"],
   },
 };
 
@@ -59,26 +39,20 @@ const FEATURES: Array<{ key: FeatKey; num: string; title: string; desc: string }
   {
     key: "auth",
     num: "01",
-    title: "Passkey Login",
-    desc: "TouchID, FaceID, or Windows Hello with instant wallet creation.",
+    title: "Authenticate",
+    desc: "Onboard users with TouchID, FaceID, Windows Hello, or email.",
   },
   {
-    key: "sessions",
+    key: "wallet",
     num: "02",
-    title: "1-Click Sessions",
-    desc: "Capped session keys for games and AI agents with zero popups.",
+    title: "Create Wallet",
+    desc: "Provision a non-custodial embedded wallet automatically on login.",
   },
   {
-    key: "batch",
+    key: "sign",
     num: "03",
-    title: "Batch Transactions",
-    desc: "Multiple payouts or actions in one biometric confirmation.",
-  },
-  {
-    key: "recovery",
-    num: "04",
-    title: "Social Recovery",
-    desc: "Guardian-approved device rotation when a phone is lost.",
+    title: "Sign Anything",
+    desc: "Sign any message or transaction your application requires.",
   },
 ];
 
@@ -89,74 +63,44 @@ const CODE: Record<FeatKey, Record<LangKey, string>> = {
 const signet = new SignetApp({
   appId: "sig_live_acme01",
   loginMethods: ["passkey", "email", "wallet"],
-  embeddedWallets: { createOnLogin: "all-users" },
 });
 
-const { user, wallets } = await signet.loginWithHandle("alex");`,
+const { user } = await signet.loginWithHandle("alex");`,
     gno: `import "gno.land/p/g1ww8skjy9zvn6wg4pcky8r6pktk3jmhw8xw0u38/signet/v3/webauthn"
 
 parsed, err := webauthn.VerifyP256Assertion(
-    nil, nil, userKey, assertion, webauthn.VerifyOptions{
-        ExpectedRPID:      "app.example.com",
-        ExpectedOrigin:    "https://app.example.com",
-        ExpectedChallenge: challenge,
-        RequireUV:         true,
-    },
+    nil, nil, userKey, assertion, opts,
 )`,
   },
-  sessions: {
-    ts: `import { SignetServerClient, createPolicy } from "@signet/sdk";
+  wallet: {
+    ts: `import { SignetApp } from "@signet/sdk";
 
-const signet = new SignetServerClient({
+const signet = new SignetApp({
   appId: "sig_live_acme01",
-  appSecret: process.env.SIGNET_APP_SECRET!,
+  embeddedWallets: { createOnLogin: "all-users" },
 });
 
-const policy = signet.attachPolicy(createPolicy({
-  name: "Game Session Cap",
-  maxPerTxUgnot: 500_000,
-  maxSessionAllowanceUgnot: 5_000_000,
-}));`,
-    gno: `vault.AddSessionKey(
-    cross, "alex", "game-session-1",
-    sessionKey, 5_000_000, expiryHeight,
-    authData, clientData, sig,
-)
+const { pubKeyHex } = await signet.registerPasskey({ handle: "alex" });`,
+    gno: `import "gno.land/p/g1ww8skjy9zvn6wg4pcky8r6pktk3jmhw8xw0u38/signet/v3/p256"
 
-vault.ExecuteSessionTransfer(
-    cross, "alex", "game-session-1",
-    recipient, 100_000, sessionSig,
-)`,
+pk, ok := p256.ParsePubKey(rawPubBytes)
+comb, ok := p256.BuildCombTable(pk.X, pk.Y)`,
   },
-  batch: {
-    ts: `import { SignetClient } from "@signet/sdk";
+  sign: {
+    ts: `import { SignetApp } from "@signet/sdk";
 
-const signet = new SignetClient();
+const signet = new SignetApp({ appId: "sig_live_acme01" });
 
-const challenge = await signet.computeBatchTransferChallenge(
-  "alex",
-  "g1abc...,g1def...",
-  "250000,250000",
-);`,
-    gno: `vault.ExecuteBatchTransfer(
-    cross, "alex",
-    "g1abc...,g1def...",
-    "250000,250000",
-    authData, clientData, sig,
-)`,
-  },
-  recovery: {
-    ts: `import { SignetClient } from "@signet/sdk";
-
-const signet = new SignetClient();
-
-const challenge = await signet.computeGuardiansChallenge(
-  "alex",
-  "g1guardian1...,g1guardian2...",
-);`,
-    gno: `vault.ApproveRecovery(cross, "alex", newPasskey, -7)
-
-vault.ExecuteRecovery(cross, "alex")`,
+const payload = await signet.prepareTransfer({
+  handle: "alex",
+  to: recipient,
+  amountUgnot: 500_000,
+});`,
+    gno: `// Verify any passkey signature inside your own realm
+if err != nil {
+    panic("invalid signature")
+}
+// Execute your custom application logic here`,
   },
 };
 
@@ -184,8 +128,8 @@ const PLANS = [
     featured: true,
     items: [
       "Custom modal branding",
-      "Policy Engine",
-      "Server & Agent Wallets",
+      "Policy controls",
+      "Server API keys",
       "Webhooks & analytics",
     ],
   },
@@ -197,9 +141,9 @@ const PLANS = [
     cta: "Choose Scale",
     featured: false,
     items: [
-      "Gas sponsorship",
-      "Multi-guardian recovery",
+      "Higher signature limits",
       "Team roles & permissions",
+      "Audit log retention",
       "Priority support",
     ],
   },
@@ -226,7 +170,7 @@ export function LandingPage({
   navigate: (path: string) => void;
   onOpenCookies: () => void;
 }) {
-  const [flow, setFlow] = useState<FlowKey>("login");
+  const [flow, setFlow] = useState<FlowKey>("create");
   const [flowDone, setFlowDone] = useState(false);
   const [feat, setFeat] = useState<FeatKey>("auth");
   const [lang, setLang] = useState<LangKey>("ts");
@@ -260,7 +204,6 @@ export function LandingPage({
 
           <nav className="hidden items-center gap-7 text-[14px] font-medium text-[#4b5260] md:flex">
             <a href="#platform" className="transition-colors hover:text-[#0c0d10]">SDK</a>
-            <a href="#usecases" className="transition-colors hover:text-[#0c0d10]">Use Cases</a>
             <a href="#pricing" className="transition-colors hover:text-[#0c0d10]">Pricing</a>
             <button type="button" onClick={() => navigate("/demo")} className="cursor-pointer transition-colors hover:text-[#0c0d10]">
               Demo
@@ -294,10 +237,10 @@ export function LandingPage({
           transition={{ duration: 0.35, ease: "easeOut" }}
         >
           <h1 className="font-[Space_Grotesk] text-[clamp(2.9rem,5.2vw,4.35rem)] font-bold leading-[1.0] tracking-[-0.045em] text-[#0c0d10]">
-            Passkey wallets for every app.
+            Wallet infrastructure for modern apps.
           </h1>
           <p className="mt-6 max-w-[440px] text-[18px] leading-[1.55] text-[#4b5260]">
-            TouchID login, embedded wallets, 1-click sessions, and social recovery in one SDK.
+            Let users create wallets and sign anything with a passkey. One SDK, zero seed phrases.
           </p>
           <div className="mt-9 flex flex-wrap gap-3">
             <button
@@ -313,7 +256,7 @@ export function LandingPage({
               onClick={() => navigate("/demo")}
               className="inline-flex cursor-pointer items-center gap-2 rounded-[10px] border border-[#d6d6d0] bg-white px-6 py-3.5 text-[14.5px] font-semibold text-[#0c0d10] transition-colors hover:border-[#0c0d10]"
             >
-              Try Demo App
+              Try Demo
             </button>
           </div>
         </motion.div>
@@ -351,10 +294,10 @@ export function LandingPage({
             </div>
           </div>
 
-          <div className="flex min-h-[310px] flex-col justify-between rounded-[16px] bg-white p-7 text-[#0c0d10]">
+          <div className="flex min-h-[300px] flex-col justify-between rounded-[16px] bg-white p-7 text-[#0c0d10]">
             <div className="flex items-center gap-2 font-[Space_Grotesk] text-[14.5px] font-semibold">
               <BrandMark size={22} />
-              {curFlow.app}
+              Your App
             </div>
 
             <AnimatePresence mode="wait">
@@ -376,10 +319,10 @@ export function LandingPage({
                 <h3 className="font-[Space_Grotesk] text-[21px] font-semibold tracking-[-0.02em]">
                   {flowDone ? curFlow.doneTitle : curFlow.title}
                 </h3>
-                {curFlow.summary && (
+                {curFlow.payload && (
                   <div className="mx-auto mt-4 flex max-w-[300px] items-center justify-between rounded-[10px] border border-[#eaeae6] bg-[#f8f8f6] px-3.5 py-2.5 text-[13px]">
-                    <span className="text-[#4b5260]">{curFlow.summary[0]}</span>
-                    <strong className="font-mono text-[12.5px] text-[#0c0d10]">{curFlow.summary[1]}</strong>
+                    <span className="text-[#4b5260]">{curFlow.payload[0]}</span>
+                    <strong className="font-mono text-[12.5px] text-[#0c0d10]">{curFlow.payload[1]}</strong>
                   </div>
                 )}
               </motion.div>
@@ -398,11 +341,11 @@ export function LandingPage({
         </motion.div>
       </section>
 
-      {/* Interactive SDK Split */}
+      {/* Pure Infrastructure Primitives + SDK */}
       <section id="platform" className="border-y border-[#eaeae6] bg-[#f8f8f6] py-22">
         <div className="mx-auto max-w-[1140px] px-7">
           <h2 className="mb-10 max-w-[540px] font-[Space_Grotesk] text-[clamp(1.9rem,3.2vw,2.5rem)] font-bold leading-[1.1] tracking-[-0.03em]">
-            One SDK for auth, wallets, and policies.
+            Create wallets and sign anything. You decide the rest.
           </h2>
 
           <div className="grid grid-cols-1 items-start gap-11 lg:grid-cols-[0.88fr_1.12fr]">
@@ -457,7 +400,7 @@ export function LandingPage({
                   {copied ? "Copied" : "Copy"}
                 </button>
               </div>
-              <pre className="min-h-[280px] overflow-x-auto p-6 font-mono text-[12.5px] leading-[1.7] text-[#e6ebf2]">
+              <pre className="min-h-[250px] overflow-x-auto p-6 font-mono text-[12.5px] leading-[1.7] text-[#e6ebf2]">
                 {CODE[feat][lang]}
               </pre>
             </div>
@@ -465,40 +408,8 @@ export function LandingPage({
         </div>
       </section>
 
-      {/* Use Cases */}
-      <section id="usecases" className="border-b border-[#eaeae6] py-22">
-        <div className="mx-auto max-w-[1140px] px-7">
-          <h2 className="mb-10 max-w-[520px] font-[Space_Grotesk] text-[clamp(1.9rem,3.2vw,2.5rem)] font-bold leading-[1.1] tracking-[-0.03em]">
-            Built for consumer apps, games, and AI agents.
-          </h2>
-          <div className="grid grid-cols-1 gap-10 border-t border-[#eaeae6] pt-9 md:grid-cols-3">
-            <div>
-              <Smartphone className="mb-4 h-5 w-5 text-[#0f766e]" />
-              <h3 className="mb-2 font-[Space_Grotesk] text-[19px] font-semibold tracking-[-0.02em]">Consumer Apps</h3>
-              <p className="text-[14.5px] leading-[1.6] text-[#4b5260]">
-                Native TouchID and FaceID onboarding across iOS, macOS, Windows, and Android.
-              </p>
-            </div>
-            <div>
-              <Gamepad2 className="mb-4 h-5 w-5 text-[#0f766e]" />
-              <h3 className="mb-2 font-[Space_Grotesk] text-[19px] font-semibold tracking-[-0.02em]">On-Chain Games</h3>
-              <p className="text-[14.5px] leading-[1.6] text-[#4b5260]">
-                Authorize a capped session once so gameplay runs without signing popups.
-              </p>
-            </div>
-            <div>
-              <Bot className="mb-4 h-5 w-5 text-[#0f766e]" />
-              <h3 className="mb-2 font-[Space_Grotesk] text-[19px] font-semibold tracking-[-0.02em]">Autonomous Agents</h3>
-              <p className="text-[14.5px] leading-[1.6] text-[#4b5260]">
-                Provision agent wallets with strict spending limits and instant owner revocation.
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
       {/* Pricing */}
-      <section id="pricing" className="border-b border-[#eaeae6] bg-[#f8f8f6] py-22">
+      <section id="pricing" className="border-b border-[#eaeae6] bg-white py-22">
         <div className="mx-auto max-w-[1140px] px-7">
           <h2 className="mb-10 max-w-[560px] font-[Space_Grotesk] text-[clamp(1.9rem,3.2vw,2.5rem)] font-bold leading-[1.1] tracking-[-0.03em]">
             Simple pricing that scales with your users.
@@ -565,7 +476,7 @@ export function LandingPage({
               onClick={() => navigate("/demo")}
               className="cursor-pointer rounded-[10px] border border-[#2f3545] px-6 py-3.5 text-[14px] font-semibold text-white hover:border-white"
             >
-              Try Demo App
+              Try Demo
             </button>
           </div>
         </div>
@@ -581,7 +492,7 @@ export function LandingPage({
                 Signet
               </div>
               <p className="mt-3 text-[13px] leading-[1.6] text-[#8b94a6]">
-                Embedded passkey wallets and policy infrastructure for modern apps.
+                Wallet and passkey signing infrastructure for developers.
               </p>
             </div>
 
@@ -596,11 +507,11 @@ export function LandingPage({
             </div>
 
             <div>
-              <div className="font-[Space_Grotesk] text-[13.5px] font-semibold text-white">Solutions</div>
+              <div className="font-[Space_Grotesk] text-[13.5px] font-semibold text-white">Developers</div>
               <ul className="mt-3 grid gap-2.5 text-[13px]">
-                <li><a href="#usecases" className="hover:text-white">Consumer Apps</a></li>
-                <li><a href="#usecases" className="hover:text-white">On-Chain Games</a></li>
-                <li><a href="#usecases" className="hover:text-white">AI Agents</a></li>
+                <li><a href="#platform" className="hover:text-white">Authenticate</a></li>
+                <li><a href="#platform" className="hover:text-white">Create Wallet</a></li>
+                <li><a href="#platform" className="hover:text-white">Sign Anything</a></li>
               </ul>
             </div>
 
