@@ -1,6 +1,19 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Fingerprint, Check, Copy, ArrowRight } from "lucide-react";
+import {
+  Fingerprint,
+  Check,
+  Copy,
+  ArrowRight,
+  Smartphone,
+  CreditCard,
+  Gamepad2,
+  Bot,
+  ShieldCheck,
+  Lock,
+  FileCheck2,
+  ChevronDown,
+} from "lucide-react";
 import { BrandMark } from "@/components/BrandMark";
 
 type FlowKey = "create" | "sign";
@@ -34,6 +47,24 @@ const FLOWS: Record<
     payload: ["Action", "Sign message"],
   },
 };
+
+const STEPS = [
+  {
+    num: "01",
+    title: "Create your app",
+    desc: "Configure login methods, branding, and wallet policies in the Developer Console to get your App ID.",
+  },
+  {
+    num: "02",
+    title: "Drop in the SDK",
+    desc: "Initialize Signet with a few lines of TypeScript or connect your own backend via Server API keys.",
+  },
+  {
+    num: "03",
+    title: "Users sign in & sign",
+    desc: "Users create a non-custodial wallet with TouchID or FaceID and sign any action your app needs.",
+  },
+];
 
 const FEATURES: Array<{ key: FeatKey; num: string; title: string; desc: string }> = [
   {
@@ -104,6 +135,29 @@ if err != nil {
   },
 };
 
+const USE_CASES = [
+  {
+    icon: Smartphone,
+    title: "Consumer Apps",
+    desc: "Replace browser extensions and seed phrases with native FaceID and TouchID onboarding.",
+  },
+  {
+    icon: CreditCard,
+    title: "Fintech & Payments",
+    desc: "Embed non-custodial wallets directly into checkout, payouts, and treasury workflows.",
+  },
+  {
+    icon: Gamepad2,
+    title: "Games & Social",
+    desc: "Bring mainstream players on-chain in seconds with seamless biometric sign-in.",
+  },
+  {
+    icon: Bot,
+    title: "AI Agents & Backends",
+    desc: "Provision server-controlled wallets with strict policy guardrails and instant revocation.",
+  },
+];
+
 const PLANS = [
   {
     name: "Developer",
@@ -163,6 +217,29 @@ const PLANS = [
   },
 ];
 
+const FAQS = [
+  {
+    q: "Do my users need a browser extension or seed phrase?",
+    a: "No. Users sign in with their device biometrics (TouchID, FaceID, or Windows Hello) or email, and their wallet is created automatically inside your app.",
+  },
+  {
+    q: "Is Signet custodial or non-custodial?",
+    a: "Non-custodial. End-user private keys stay inside their own device hardware authenticator. Signet never sees, stores, or can access user private keys.",
+  },
+  {
+    q: "Can I self-host Signet instead of using the hosted cloud?",
+    a: "Yes. You can start on Signet Cloud for instant setup, or install the open-source @signet/sdk and deploy the stack on your own infrastructure with zero lock-in.",
+  },
+  {
+    q: "What happens if a user loses their phone or laptop?",
+    a: "Passkeys sync across the user's Apple iCloud Keychain, Google Password Manager, or 1Password. Apps can also enable guardian recovery to rotate a wallet to a new device.",
+  },
+  {
+    q: "How is Monthly Active User (MAU) pricing calculated?",
+    a: "An MAU is any unique user who authenticates or signs at least once within a 30-day billing cycle. Your first 499 MAUs are free every month on the Developer plan.",
+  },
+];
+
 export function LandingPage({
   navigate,
   onOpenCookies,
@@ -175,6 +252,7 @@ export function LandingPage({
   const [feat, setFeat] = useState<FeatKey>("auth");
   const [lang, setLang] = useState<LangKey>("ts");
   const [copied, setCopied] = useState(false);
+  const [openFaq, setOpenFaq] = useState<number | null>(0);
 
   const curFlow = FLOWS[flow];
 
@@ -204,10 +282,9 @@ export function LandingPage({
 
           <nav className="hidden items-center gap-7 text-[14px] font-medium text-[#4b5260] md:flex">
             <a href="#platform" className="transition-colors hover:text-[#0c0d10]">SDK</a>
+            <a href="#usecases" className="transition-colors hover:text-[#0c0d10]">Use Cases</a>
             <a href="#pricing" className="transition-colors hover:text-[#0c0d10]">Pricing</a>
-            <button type="button" onClick={() => navigate("/demo")} className="cursor-pointer transition-colors hover:text-[#0c0d10]">
-              Demo
-            </button>
+            <a href="#faq" className="transition-colors hover:text-[#0c0d10]">FAQ</a>
           </nav>
 
           <div className="flex items-center gap-2.5">
@@ -341,6 +418,24 @@ export function LandingPage({
         </motion.div>
       </section>
 
+      {/* How It Works */}
+      <section className="border-t border-[#eaeae6] py-20">
+        <div className="mx-auto max-w-[1140px] px-7">
+          <h2 className="mb-10 max-w-[480px] font-[Space_Grotesk] text-[clamp(1.85rem,3vw,2.4rem)] font-bold leading-[1.1] tracking-[-0.03em]">
+            Go live in three steps.
+          </h2>
+          <div className="grid grid-cols-1 gap-10 border-t border-[#eaeae6] pt-9 md:grid-cols-3">
+            {STEPS.map((s) => (
+              <div key={s.num}>
+                <div className="font-mono text-[13px] font-semibold text-[#0f766e]">{s.num}</div>
+                <h3 className="mt-2 font-[Space_Grotesk] text-[19px] font-semibold tracking-[-0.02em]">{s.title}</h3>
+                <p className="mt-2 text-[14.5px] leading-[1.6] text-[#4b5260]">{s.desc}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
       {/* Pure Infrastructure Primitives + SDK */}
       <section id="platform" className="border-y border-[#eaeae6] bg-[#f8f8f6] py-22">
         <div className="mx-auto max-w-[1140px] px-7">
@@ -408,8 +503,69 @@ export function LandingPage({
         </div>
       </section>
 
+      {/* What Developers Build (Use Cases) */}
+      <section id="usecases" className="border-b border-[#eaeae6] py-22">
+        <div className="mx-auto max-w-[1140px] px-7">
+          <h2 className="mb-10 max-w-[560px] font-[Space_Grotesk] text-[clamp(1.9rem,3.2vw,2.5rem)] font-bold leading-[1.1] tracking-[-0.03em]">
+            Flexible enough for whatever you are building.
+          </h2>
+          <div className="grid grid-cols-1 gap-10 border-t border-[#eaeae6] pt-9 sm:grid-cols-2 lg:grid-cols-4">
+            {USE_CASES.map(({ icon: Icon, title, desc }) => (
+              <div key={title}>
+                <Icon className="mb-4 h-5 w-5 text-[#0f766e]" />
+                <h3 className="mb-2 font-[Space_Grotesk] text-[18px] font-semibold tracking-[-0.02em]">{title}</h3>
+                <p className="text-[14px] leading-[1.6] text-[#4b5260]">{desc}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Security Band (Dark Contrast Section) */}
+      <section className="bg-[#0e1015] py-22 text-white">
+        <div className="mx-auto max-w-[1140px] px-7">
+          <div className="flex flex-wrap items-end justify-between gap-6">
+            <h2 className="max-w-[520px] font-[Space_Grotesk] text-[clamp(1.9rem,3.2vw,2.5rem)] font-bold leading-[1.1] tracking-[-0.03em]">
+              Security built into every layer.
+            </h2>
+            <button
+              type="button"
+              onClick={() => navigate("/security")}
+              className="inline-flex cursor-pointer items-center gap-1.5 text-[14px] font-semibold text-[#5eead4] hover:underline"
+            >
+              Read security architecture
+              <ArrowRight className="h-4 w-4" />
+            </button>
+          </div>
+
+          <div className="mt-10 grid grid-cols-1 gap-10 border-t border-[#222632] pt-9 md:grid-cols-3">
+            <div>
+              <ShieldCheck className="mb-3.5 h-5 w-5 text-[#5eead4]" />
+              <h3 className="font-[Space_Grotesk] text-[18px] font-semibold">Hardware-bound keys</h3>
+              <p className="mt-2 text-[14px] leading-[1.6] text-[#9ba3b4]">
+                Private keys never leave the user's Secure Enclave or hardware authenticator.
+              </p>
+            </div>
+            <div>
+              <Lock className="mb-3.5 h-5 w-5 text-[#5eead4]" />
+              <h3 className="font-[Space_Grotesk] text-[18px] font-semibold">Zero exposed secrets</h3>
+              <p className="mt-2 text-[14px] leading-[1.6] text-[#9ba3b4]">
+                Console sessions use HttpOnly cookies and API secrets are stored exclusively as one-way hashes.
+              </p>
+            </div>
+            <div>
+              <FileCheck2 className="mb-3.5 h-5 w-5 text-[#5eead4]" />
+              <h3 className="font-[Space_Grotesk] text-[18px] font-semibold">Audit-ready controls</h3>
+              <p className="mt-2 text-[14px] leading-[1.6] text-[#9ba3b4]">
+                Every credential rotation, app change, and policy update is tracked in an immutable audit trail.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* Pricing */}
-      <section id="pricing" className="border-b border-[#eaeae6] bg-white py-22">
+      <section id="pricing" className="border-b border-[#eaeae6] bg-[#f8f8f6] py-22">
         <div className="mx-auto max-w-[1140px] px-7">
           <h2 className="mb-10 max-w-[560px] font-[Space_Grotesk] text-[clamp(1.9rem,3.2vw,2.5rem)] font-bold leading-[1.1] tracking-[-0.03em]">
             Simple pricing that scales with your users.
@@ -457,6 +613,52 @@ export function LandingPage({
         </div>
       </section>
 
+      {/* FAQ */}
+      <section id="faq" className="border-b border-[#eaeae6] bg-white py-22">
+        <div className="mx-auto grid max-w-[1140px] grid-cols-1 gap-10 px-7 lg:grid-cols-[0.75fr_1.25fr]">
+          <div>
+            <h2 className="font-[Space_Grotesk] text-[clamp(1.9rem,3.2vw,2.45rem)] font-bold leading-[1.1] tracking-[-0.03em]">
+              Frequently asked questions.
+            </h2>
+          </div>
+
+          <div className="border-t border-[#eaeae6]">
+            {FAQS.map((item, idx) => {
+              const isOpen = openFaq === idx;
+              return (
+                <div key={item.q} className="border-b border-[#eaeae6]">
+                  <button
+                    type="button"
+                    onClick={() => setOpenFaq(isOpen ? null : idx)}
+                    className="flex w-full cursor-pointer items-center justify-between gap-4 py-5 text-left font-[Space_Grotesk] text-[16.5px] font-semibold text-[#0c0d10]"
+                  >
+                    <span>{item.q}</span>
+                    <ChevronDown
+                      className={`h-4 w-4 shrink-0 text-[#7d8594] transition-transform duration-200 ${
+                        isOpen ? "rotate-180 text-[#0c0d10]" : ""
+                      }`}
+                    />
+                  </button>
+                  <AnimatePresence initial={false}>
+                    {isOpen && (
+                      <motion.div
+                        initial={{ height: 0, opacity: 0 }}
+                        animate={{ height: "auto", opacity: 1 }}
+                        exit={{ height: 0, opacity: 0 }}
+                        transition={{ duration: 0.18, ease: "easeOut" }}
+                        className="overflow-hidden"
+                      >
+                        <p className="pb-5 text-[14.5px] leading-[1.65] text-[#4b5260]">{item.a}</p>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
       {/* Dark Final CTA Band */}
       <section className="bg-[#0e1015] text-white">
         <div className="mx-auto flex max-w-[1140px] flex-wrap items-center justify-between gap-6 px-7 py-20">
@@ -500,18 +702,18 @@ export function LandingPage({
               <div className="font-[Space_Grotesk] text-[13.5px] font-semibold text-white">Product</div>
               <ul className="mt-3 grid gap-2.5 text-[13px]">
                 <li><a href="#platform" className="hover:text-white">SDK</a></li>
+                <li><a href="#usecases" className="hover:text-white">Use Cases</a></li>
                 <li><a href="#pricing" className="hover:text-white">Pricing</a></li>
-                <li><button type="button" onClick={() => navigate("/dashboard")} className="cursor-pointer hover:text-white">Developer Console</button></li>
-                <li><button type="button" onClick={() => navigate("/demo")} className="cursor-pointer hover:text-white">Live Demo</button></li>
+                <li><a href="#faq" className="hover:text-white">FAQ</a></li>
               </ul>
             </div>
 
             <div>
               <div className="font-[Space_Grotesk] text-[13.5px] font-semibold text-white">Developers</div>
               <ul className="mt-3 grid gap-2.5 text-[13px]">
-                <li><a href="#platform" className="hover:text-white">Authenticate</a></li>
-                <li><a href="#platform" className="hover:text-white">Create Wallet</a></li>
-                <li><a href="#platform" className="hover:text-white">Sign Anything</a></li>
+                <li><button type="button" onClick={() => navigate("/dashboard")} className="cursor-pointer hover:text-white">Developer Console</button></li>
+                <li><button type="button" onClick={() => navigate("/demo")} className="cursor-pointer hover:text-white">Live Demo</button></li>
+                <li><button type="button" onClick={() => navigate("/security")} className="cursor-pointer hover:text-white">Security</button></li>
               </ul>
             </div>
 
