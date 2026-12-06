@@ -2,24 +2,31 @@ import { useEffect, useState } from "react";
 import { LandingPage } from "@/pages/LandingPage";
 import { DashboardPage } from "@/pages/DashboardPage";
 import { DemoPage } from "@/pages/DemoPage";
+import { LegalPage, type LegalDocKey } from "@/pages/LegalPage";
+import { CookieBanner } from "@/components/CookieBanner";
 import {
   ConsoleStore,
   loadConsoleStore,
   saveConsoleStore,
 } from "@/lib/store";
 
-function normalizePath(pathname: string): "/" | "/dashboard" | "/demo" {
+type RoutePath = "/" | "/dashboard" | "/demo" | "/terms" | "/privacy" | "/cookies" | "/security";
+
+function normalizePath(pathname: string): RoutePath {
   const clean = pathname.replace(/\.html$/, "").replace(/\/+$/, "") || "/";
   if (clean === "/dashboard") return "/dashboard";
   if (clean === "/demo") return "/demo";
+  if (clean === "/terms") return "/terms";
+  if (clean === "/privacy") return "/privacy";
+  if (clean === "/cookies") return "/cookies";
+  if (clean === "/security") return "/security";
   return "/";
 }
 
 export function App() {
-  const [path, setPath] = useState<"/" | "/dashboard" | "/demo">(() =>
-    normalizePath(window.location.pathname)
-  );
+  const [path, setPath] = useState<RoutePath>(() => normalizePath(window.location.pathname));
   const [store, setStore] = useState<ConsoleStore>(() => loadConsoleStore());
+  const [forceCookieModal, setForceCookieModal] = useState(false);
 
   useEffect(() => {
     const onPop = () => setPath(normalizePath(window.location.pathname));
@@ -41,11 +48,31 @@ export function App() {
     saveConsoleStore(next);
   };
 
+  let page: React.ReactNode;
   if (path === "/dashboard") {
-    return <DashboardPage store={store} updateStore={updateStore} navigate={navigate} />;
+    page = <DashboardPage store={store} updateStore={updateStore} navigate={navigate} />;
+  } else if (path === "/demo") {
+    page = <DemoPage store={store} navigate={navigate} />;
+  } else if (path === "/terms" || path === "/privacy" || path === "/cookies" || path === "/security") {
+    page = (
+      <LegalPage
+        doc={path.slice(1) as LegalDocKey}
+        navigate={navigate}
+        onOpenCookies={() => setForceCookieModal(true)}
+      />
+    );
+  } else {
+    page = <LandingPage navigate={navigate} onOpenCookies={() => setForceCookieModal(true)} />;
   }
-  if (path === "/demo") {
-    return <DemoPage store={store} navigate={navigate} />;
-  }
-  return <LandingPage navigate={navigate} />;
+
+  return (
+    <>
+      {page}
+      <CookieBanner
+        navigate={navigate}
+        forceOpen={forceCookieModal}
+        onCloseForce={() => setForceCookieModal(false)}
+      />
+    </>
+  );
 }
