@@ -138,3 +138,80 @@ export async function rotateCloudAppSecret(
 
   return next;
 }
+
+export async function updateCloudApp(userId: string, app: ConsoleApp): Promise<void> {
+  if (!cloudClient || !app.dbId) return;
+  await cloudClient
+    .from("signet_apps")
+    .update({
+      name: app.name,
+      brand_color: app.color,
+      plan: app.plan,
+      login_methods: app.methods,
+      auto_wallet: app.autoWallet,
+    })
+    .eq("id", app.dbId)
+    .eq("owner_id", userId);
+}
+
+export async function createCloudPolicy(
+  userId: string,
+  appDbId: string,
+  policy: PolicyRule
+): Promise<void> {
+  if (!cloudClient || !appDbId) return;
+  await cloudClient.from("signet_policies").insert({
+    app_uuid: appDbId,
+    owner_id: userId,
+    policy_id: policy.id,
+    name: policy.name,
+    max_per_tx_ugnot: Math.round(policy.maxPerTx * 1e6),
+    allowance_ugnot: Math.round(policy.allowance * 1e6),
+    active: policy.active,
+  });
+  await cloudClient.from("signet_audit_logs").insert({
+    app_uuid: appDbId,
+    owner_id: userId,
+    action: "policy.created",
+    metadata: { policy_id: policy.id, name: policy.name },
+  });
+}
+
+export async function toggleCloudPolicy(
+  userId: string,
+  policyId: string,
+  active: boolean
+): Promise<void> {
+  if (!cloudClient) return;
+  await cloudClient
+    .from("signet_policies")
+    .update({ active })
+    .eq("policy_id", policyId)
+    .eq("owner_id", userId);
+}
+
+export async function createCloudAgentKey(
+  userId: string,
+  appDbId: string,
+  keyId: string,
+  name: string,
+  policyId: string | undefined,
+  allowanceGnot: number
+): Promise<void> {
+  if (!cloudClient || !appDbId) return;
+  await cloudClient.from("signet_agent_keys").insert({
+    app_uuid: appDbId,
+    owner_id: userId,
+    key_id: keyId,
+    name,
+    policy_id: policyId || null,
+    allowance_ugnot: Math.round(allowanceGnot * 1e6),
+    status: "active",
+  });
+  await cloudClient.from("signet_audit_logs").insert({
+    app_uuid: appDbId,
+    owner_id: userId,
+    action: "agent_key.created",
+    metadata: { key_id: keyId, name },
+  });
+}

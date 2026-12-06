@@ -25,11 +25,15 @@ import {
 } from "@/lib/store";
 import {
   cloudClient,
+  createCloudAgentKey,
   createCloudApp,
+  createCloudPolicy,
   fetchCloudStore,
   generateSecureSecret,
   isCloudConfigured,
   rotateCloudAppSecret,
+  toggleCloudPolicy,
+  updateCloudApp,
 } from "@/lib/supabase";
 
 type ViewKey = "overview" | "branding" | "policies" | "agents" | "billing";
@@ -73,7 +77,10 @@ export function DashboardPage({
   const [cloudUserId, setCloudUserId] = useState<string | null>(null);
   const [loadingWorkspace, setLoadingWorkspace] = useState(false);
   const [revealedSecret, setRevealedSecret] = useState<string | null>(null);
+  const [authMode, setAuthMode] = useState<"signin" | "signup">("signin");
   const [emailInput, setEmailInput] = useState("");
+  const [passwordInput, setPasswordInput] = useState("");
+  const [authBusy, setAuthBusy] = useState(false);
   const [authErr, setAuthErr] = useState("");
   const [authInfo, setAuthInfo] = useState("");
   const [view, setView] = useState<ViewKey>("overview");
@@ -89,6 +96,34 @@ export function DashboardPage({
 
   const app = getActiveApp(store);
 
+  const hydrateCloudWorkspace = async (userId: string, email: string) => {
+    setCloudUserId(userId);
+    saveSession({ method: "email", identifier: email || "Developer" });
+    setLoadingWorkspace(true);
+    let remote = await fetchCloudStore(userId);
+    if (!remote) {
+      const sec = generateSecureSecret();
+      const firstApp: ConsoleApp = {
+        id: randId("sig_live"),
+        secret: sec.prefix,
+        name: "My App",
+        color: "#0c0d10",
+        plan: "developer",
+        methods: { passkey: true, email: true, wallet: true },
+        autoWallet: true,
+        policies: [],
+      };
+      const created = await createCloudApp(userId, firstApp, sec.raw);
+      if (created) {
+        firstApp.dbId = created.dbId;
+        setRevealedSecret(sec.raw);
+        remote = { activeAppId: firstApp.id, apps: [firstApp] };
+      }
+    }
+    if (remote) updateStore(remote);
+    setLoadingWorkspace(false);
+  };
+
   useEffect(() => {
     if (!cloudClient) return;
     let active = true;
@@ -96,12 +131,7 @@ export function DashboardPage({
       const { data } = await cloudClient.auth.getSession();
       const user = data.session?.user;
       if (!active || !user) return;
-      setCloudUserId(user.id);
-      saveSession({ method: "email", identifier: user.email || "Developer" });
-      setLoadingWorkspace(true);
-      const remote = await fetchCloudStore(user.id);
-      if (active && remote) updateStore(remote);
-      if (active) setLoadingWorkspace(false);
+      await hydrateCloudWorkspace(user.id, user.email || "Developer");
     })();
     return () => {
       active = false;
@@ -156,15 +186,42 @@ export function DashboardPage({
     setAuthErr("");
     setAuthInfo("");
     if (isCloudConfigured && cloudClient) {
-      const { error } = await cloudClient.auth.signInWithOtp({
-        email: cleaned,
-        options: { emailRedirectTo: `${window.location.origin}/dashboard` },
-      });
-      if (error) {
-        setAuthErr(error.message);
+      if (passwordInput.length < 6) {
+        setAuthErr("Password must be at least 6 characters.");
         return;
       }
-      setAuthInfo(`Magic sign-in link sent to ${cleaned}. Check your inbox.`);
+      setAuthBusy(true);
+      try {
+        if (authMode === "signup") {
+          const { data, error } = await cloudClient.auth.signUp({
+            email: cleaned,
+            password: passwordInput,
+          });
+          if (error) {
+            setAuthErr(error.message);
+            return;
+          }
+          if (data.session?.user) {
+            await hydrateCloudWorkspace(data.session.user.id, data.session.user.email || cleaned);
+          } else {
+            setAuthInfo(`Verification email sent to ${cleaned}. Confirm your inbox, then sign in.`);
+          }
+        } else {
+          const { data, error } = await cloudClient.auth.signInWithPassword({
+            email: cleaned,
+            password: passwordInput,
+          });
+          if (error) {
+            setAuthErr(error.message);
+            return;
+          }
+          if (data.user) {
+            await hydrateCloudWorkspace(data.user.id, data.user.email || cleaned);
+          }
+        }
+      } finally {
+        setAuthBusy(false);
+      }
       return;
     }
     saveSession({ method: "email", identifier: cleaned });
@@ -207,13 +264,42 @@ export function DashboardPage({
               placeholder="you@company.com"
               className="w-full rounded-[10px] border border-[#d2d2ca] px-3.5 py-2.5 text-[14px] outline-none focus:border-[#0c0d10]"
             />
+            {isCloudConfigured && (
+              <input
+                type="password"
+                value={passwordInput}
+                onChange={(e) => setPasswordInput(e.target.value)}
+                placeholder="Password (min. 6 characters)"
+                className="w-full rounded-[10px] border border-[#d2d2ca] px-3.5 py-2.5 text-[14px] outline-none focus:border-[#0c0d10]"
+              />
+            )}
             <button
               type="submit"
-              className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-[10px] border border-[#d2d2ca] bg-white py-2.5 text-[13.5px] font-semibold text-[#0c0d10] hover:border-[#0c0d10]"
+              disabled={authBusy}
+              className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-[10px] border border-[#d2d2ca] bg-white py-2.5 text-[13.5px] font-semibold text-[#0c0d10] hover:border-[#0c0d10] disabled:opacity-60"
             >
               <Mail className="h-4 w-4" />
-              Continue with Email
+              {authBusy
+                ? "Please wait..."
+                : authMode === "signup"
+                ? "Create Developer Account"
+                : "Sign in with Email"}
             </button>
+            {isCloudConfigured && (
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthMode((m) => (m === "signin" ? "signup" : "signin"));
+                  setAuthErr("");
+                  setAuthInfo("");
+                }}
+                className="mt-0.5 cursor-pointer text-center text-[12.5px] font-medium text-[#4b5260] hover:text-[#0c0d10]"
+              >
+                {authMode === "signin"
+                  ? "New to Signet? Create an account"
+                  : "Already have an account? Sign in"}
+              </button>
+            )}
           </form>
 
           {authErr && (
@@ -249,8 +335,12 @@ export function DashboardPage({
   }
 
   const patchApp = (patch: Partial<ConsoleApp>) => {
-    const apps = store.apps.map((a) => (a.id === app.id ? { ...a, ...patch } : a));
+    const updated = { ...app, ...patch };
+    const apps = store.apps.map((a) => (a.id === app.id ? updated : a));
     updateStore({ ...store, apps });
+    if (cloudUserId && updated.dbId) {
+      updateCloudApp(cloudUserId, updated).catch(() => {});
+    }
   };
 
   const handleCreateApp = async () => {
@@ -701,18 +791,17 @@ const session = await signet.prepareAgentSession({
                 <button
                   type="button"
                   onClick={() => {
-                    patchApp({
-                      policies: [
-                        {
-                          id: randId("pol"),
-                          name: polName.trim() || "Custom Policy",
-                          maxPerTx: Number(polPerTx) || 1,
-                          allowance: Number(polTotal) || 5,
-                          active: true,
-                        },
-                        ...app.policies,
-                      ],
-                    });
+                    const nextPol = {
+                      id: randId("pol"),
+                      name: polName.trim() || "Custom Policy",
+                      maxPerTx: Number(polPerTx) || 1,
+                      allowance: Number(polTotal) || 5,
+                      active: true,
+                    };
+                    patchApp({ policies: [nextPol, ...app.policies] });
+                    if (cloudUserId && app.dbId) {
+                      createCloudPolicy(cloudUserId, app.dbId, nextPol).catch(() => {});
+                    }
                   }}
                   className="cursor-pointer rounded-lg bg-[#0c0d10] px-4 py-2 text-[13px] font-semibold text-white hover:opacity-90"
                 >
@@ -734,13 +823,17 @@ const session = await signet.prepareAgentSession({
                       <input
                         type="checkbox"
                         checked={p.active}
-                        onChange={(e) =>
+                        onChange={(e) => {
+                          const checked = e.target.checked;
                           patchApp({
                             policies: app.policies.map((item) =>
-                              item.id === p.id ? { ...item, active: e.target.checked } : item
+                              item.id === p.id ? { ...item, active: checked } : item
                             ),
-                          })
-                        }
+                          });
+                          if (cloudUserId) {
+                            toggleCloudPolicy(cloudUserId, p.id, checked).catch(() => {});
+                          }
+                        }}
                         className="h-4 w-4 cursor-pointer accent-[#0c0d10]"
                       />
                     </div>
@@ -779,9 +872,21 @@ const session = await signet.prepareAgentSession({
                 </div>
                 <button
                   type="button"
-                  onClick={() =>
-                    setAgentMsg(`Provisioned "${agentName || "agent-1"}" (${randId("agt")}) · Cap ${agentCap} GNOT`)
-                  }
+                  onClick={() => {
+                    const keyId = randId("agt");
+                    const cleanName = agentName.trim() || "agent-1";
+                    setAgentMsg(`Provisioned "${cleanName}" (${keyId}) · Cap ${agentCap} GNOT`);
+                    if (cloudUserId && app.dbId) {
+                      createCloudAgentKey(
+                        cloudUserId,
+                        app.dbId,
+                        keyId,
+                        cleanName,
+                        app.policies[0]?.id,
+                        Number(agentCap) || 5
+                      ).catch(() => {});
+                    }
+                  }}
                   className="cursor-pointer rounded-lg bg-[#0c0d10] px-4 py-2 text-[13px] font-semibold text-white hover:opacity-90"
                 >
                   Generate Scoped Agent Key
