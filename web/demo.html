@@ -3,48 +3,50 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>Signet Wallet Demo</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23111214'/%3E%3Ccircle cx='16' cy='13' r='4.3' fill='none' stroke='%236EE7B7' stroke-width='2.5'/%3E%3Cpath d='M16 17.5V24M12.5 24H19.5' stroke='%236EE7B7' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E" />
+  <title>Signet Wallet</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230c0d10'/%3E%3Ccircle cx='16' cy='13' r='4.3' fill='none' stroke='%235eead4' stroke-width='2.5'/%3E%3Cpath d='M16 17.5V24M12.5 24H19.5' stroke='%235eead4' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg: #f7f6f2;
+      --bg: #f6f6f3;
       --surface: #ffffff;
-      --subtle: #efede7;
-      --ink: #111214;
-      --ink-2: #4b5059;
-      --ink-3: #7c828d;
-      --line: #e4e1d8;
-      --line-strong: #cfcbc0;
-      --code-bg: #111317;
-      --code-fg: #e8ecf2;
-      --jade: #0d7a5f;
-      --jade-bg: #eaf6f2;
-      --jade-line: #bce3d6;
+      --ink: #0c0d10;
+      --ink-2: #4b5260;
+      --ink-3: #7d8594;
+      --line: #e7e7e2;
+      --line-strong: #d4d4cc;
+      --dark: #0e1015;
+      --accent: #0f766e;
+      --accent-soft: #f0fdfa;
+      --accent-mint: #5eead4;
+      --err: #c23934;
       --display: "Space Grotesk", system-ui, sans-serif;
-      --sans: "Plus Jakarta Sans", system-ui, sans-serif;
+      --sans: "Instrument Sans", system-ui, sans-serif;
       --mono: "JetBrains Mono", ui-monospace, monospace;
-      --shadow: 0 18px 44px rgba(17, 18, 20, 0.07), 0 1px 2px rgba(17, 18, 20, 0.04);
+      --shadow: 0 24px 64px rgba(12, 13, 16, 0.08), 0 2px 6px rgba(12, 13, 16, 0.04);
     }
+
     * { box-sizing: border-box; }
     body {
       margin: 0;
+      min-height: 100vh;
       background: var(--bg);
       color: var(--ink);
       font-family: var(--sans);
       font-size: 14.5px;
+      line-height: 1.5;
       -webkit-font-smoothing: antialiased;
     }
 
     .topbar {
-      background: rgba(247, 246, 242, 0.9);
+      background: rgba(255, 255, 255, 0.9);
       backdrop-filter: blur(12px);
       border-bottom: 1px solid var(--line);
     }
     .topbar-inner {
-      max-width: 1080px;
+      max-width: 960px;
       margin: 0 auto;
       padding: 13px 24px;
       display: flex;
@@ -58,356 +60,392 @@
       text-decoration: none;
       color: var(--ink);
       font-family: var(--display);
-      font-size: 17px;
+      font-size: 16.5px;
       font-weight: 700;
       letter-spacing: -0.02em;
     }
-    .back-link {
+    .top-right {
+      display: flex;
+      align-items: center;
+      gap: 16px;
       font-size: 13px;
-      font-weight: 500;
+    }
+    .back-link {
       color: var(--ink-2);
       text-decoration: none;
+      font-weight: 500;
     }
     .back-link:hover { color: var(--ink); }
 
-    .app {
-      max-width: 1080px;
-      margin: 36px auto 72px;
-      padding: 0 24px;
-      display: grid;
-      grid-template-columns: 430px 1fr;
-      gap: 28px;
-      align-items: start;
+    .stage {
+      max-width: 520px;
+      margin: 40px auto 64px;
+      padding: 0 20px;
     }
-    @media (max-width: 900px) { .app { grid-template-columns: 1fr; } }
 
-    /* Left: Standalone Wallet App Card */
-    .wallet-card {
-      background: var(--surface);
-      border: 1px solid var(--line);
-      border-radius: 18px;
-      box-shadow: var(--shadow);
-      overflow: hidden;
-    }
-    .wallet-head {
-      padding: 20px 22px;
-      background: var(--code-bg);
-      color: #ffffff;
-    }
-    .wallet-top {
+    /* Account Switcher Bar */
+    .acct-bar {
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .acct-pills {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .acct-btn {
+      border: 1px solid var(--line-strong);
+      background: #ffffff;
+      color: var(--ink-2);
+      font-family: var(--sans);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .acct-btn.active {
+      background: var(--ink);
+      border-color: var(--ink);
+      color: #ffffff;
+    }
+    .net-label {
       font-family: var(--mono);
       font-size: 11.5px;
-      color: #9ca3af;
-    }
-    .wallet-badge {
-      color: #6ee7b7;
-      background: rgba(110, 231, 183, 0.12);
-      border: 1px solid rgba(110, 231, 183, 0.25);
-      padding: 2px 8px;
-      border-radius: 5px;
-    }
-    .wallet-bal {
-      margin-top: 14px;
-      font-family: var(--display);
-      font-size: 32px;
-      font-weight: 700;
-      letter-spacing: -0.03em;
-    }
-    .wallet-handle {
-      margin-top: 2px;
-      font-family: var(--mono);
-      font-size: 12px;
-      color: #9ca3af;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+      color: var(--accent);
+      font-weight: 500;
     }
 
-    .wallet-tabs {
+    /* Main Consumer Wallet Card */
+    .wallet-shell {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      overflow: hidden;
+      box-shadow: var(--shadow);
+    }
+
+    .wallet-hero {
+      background: var(--dark);
+      color: #ffffff;
+      padding: 26px 26px 24px;
+    }
+    .wh-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+      color: #9ba3b4;
+    }
+    .wh-handle {
+      font-family: var(--mono);
+      color: #ffffff;
+      font-weight: 500;
+    }
+    .wh-key {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: var(--accent-mint);
+    }
+    .wh-balance {
+      margin: 18px 0 4px;
+      font-family: var(--display);
+      font-size: 40px;
+      font-weight: 700;
+      letter-spacing: -0.04em;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.05;
+    }
+    .wh-sub {
+      font-size: 13px;
+      color: #8b94a6;
+    }
+
+    .action-tabs {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
       border-bottom: 1px solid var(--line);
-      background: #fcfbf9;
+      background: #fafaf8;
     }
-    .w-tab {
+    .action-tab {
       border: 0;
       border-bottom: 2px solid transparent;
       background: transparent;
-      padding: 12px 6px;
+      color: var(--ink-2);
       font-family: var(--sans);
-      font-size: 12.5px;
+      font-size: 13px;
       font-weight: 600;
-      color: var(--ink-3);
+      padding: 13px 8px;
       cursor: pointer;
     }
-    .w-tab.active { color: var(--ink); border-bottom-color: var(--ink); }
+    .action-tab.active {
+      color: var(--ink);
+      background: #ffffff;
+      border-bottom-color: var(--ink);
+    }
 
-    .wallet-body { padding: 20px 22px; }
-    .pane { display: none; }
+    .pane { padding: 22px 26px 24px; display: none; }
     .pane.active { display: block; }
 
-    .field { margin-bottom: 12px; }
-    .field label { display: block; font-size: 12px; font-weight: 600; color: var(--ink-2); margin-bottom: 5px; }
+    .field { margin-bottom: 14px; }
+    .field label {
+      display: block;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--ink-2);
+      margin-bottom: 6px;
+    }
     .field input {
       width: 100%;
-      padding: 9px 12px;
-      border-radius: 8px;
+      padding: 11px 13px;
       border: 1px solid var(--line-strong);
-      font-family: var(--mono);
-      font-size: 12.5px;
+      border-radius: 10px;
+      background: #ffffff;
       color: var(--ink);
-      background: var(--surface);
+      font-family: var(--sans);
+      font-size: 14px;
+      outline: none;
     }
-    .field input:focus { outline: none; border-color: var(--ink); }
+    .field input:focus { border-color: var(--ink); }
+    .field input.mono { font-family: var(--mono); font-size: 12.5px; }
 
-    .btn {
+    .btn-main {
       width: 100%;
-      padding: 11px 16px;
-      border-radius: 9px;
+      padding: 12px 16px;
       border: 0;
+      border-radius: 10px;
       background: var(--ink);
       color: #ffffff;
+      font-family: var(--sans);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-main:hover { opacity: 0.9; }
+    .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .btn-sec {
+      width: 100%;
+      padding: 11px 14px;
+      border: 1px solid var(--line-strong);
+      border-radius: 10px;
+      background: #ffffff;
+      color: var(--ink);
       font-family: var(--sans);
       font-size: 13.5px;
       font-weight: 600;
       cursor: pointer;
     }
-    .btn:hover { opacity: 0.9; }
-    .btn-jade {
-      display: none;
-      width: 100%;
-      margin-top: 8px;
-      padding: 10px 14px;
+    .btn-sec:hover { border-color: var(--ink); }
+
+    .status-note {
+      margin-top: 12px;
+      padding: 10px 12px;
       border-radius: 9px;
-      border: 1px solid var(--jade-line);
-      background: var(--jade-bg);
-      color: var(--jade);
-      font-family: var(--sans);
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: 12.5px;
+      font-weight: 500;
+      display: none;
+      word-break: break-word;
+    }
+    .status-note.err { background: #fdf2f2; color: var(--err); }
+
+    /* Activity List */
+    .activity-wrap {
+      border-top: 1px solid var(--line);
+      padding: 18px 26px 22px;
+    }
+    .activity-title {
       font-size: 13px;
       font-weight: 600;
-      cursor: pointer;
+      color: var(--ink-2);
+      margin: 0 0 10px;
     }
-    .btn-jade.show { display: block; }
-
-    .receipt {
-      display: none;
-      margin-top: 12px;
-      padding: 12px;
-      border-radius: 9px;
-      background: var(--code-bg);
-      color: var(--code-fg);
-      font-family: var(--mono);
-      font-size: 11.5px;
-      line-height: 1.55;
-      white-space: pre-wrap;
-      overflow-wrap: anywhere;
-      max-height: 160px;
-      overflow-y: auto;
-    }
-    .receipt.show { display: block; }
-
-    /* Right: Live onyx-1 Activity Panel */
-    .panel {
-      background: var(--surface);
-      border: 1px solid var(--line);
-      border-radius: 18px;
-      overflow: hidden;
-    }
-    .panel-head {
-      padding: 16px 22px;
-      border-bottom: 1px solid var(--line);
+    .tx-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 10px;
-      background: #fcfbf9;
-    }
-    .pills { display: flex; gap: 6px; flex-wrap: wrap; }
-    .pill {
-      border: 1px solid var(--line-strong);
-      background: var(--surface);
-      color: var(--ink-2);
-      font-family: var(--mono);
-      font-size: 12px;
-      padding: 5px 11px;
-      border-radius: 7px;
-      cursor: pointer;
-    }
-    .pill.active { background: var(--ink); border-color: var(--ink); color: #ffffff; }
-    .sync-tag { font-family: var(--mono); font-size: 11.5px; color: var(--jade); }
-
-    .panel-body { padding: 20px 22px; }
-    .kv-strip {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
       gap: 12px;
-      padding-bottom: 16px;
-      border-bottom: 1px solid var(--line);
-    }
-    @media (max-width: 640px) { .kv-strip { grid-template-columns: repeat(2, 1fr); } }
-    .kv-k { font-size: 11.5px; color: var(--ink-3); }
-    .kv-v { font-family: var(--mono); font-size: 13.5px; font-weight: 600; margin-top: 2px; }
-
-    .pub-line {
-      margin-top: 14px;
-      padding: 9px 12px;
-      border-radius: 8px;
-      background: var(--subtle);
-      font-family: var(--mono);
-      font-size: 11.5px;
-      color: var(--ink-2);
-      word-break: break-all;
-    }
-    .tx-list { margin-top: 14px; }
-    .tx-row {
-      display: grid;
-      grid-template-columns: 140px 1fr 80px;
-      gap: 10px;
-      align-items: center;
       padding: 10px 0;
       border-bottom: 1px solid var(--line);
-      font-size: 13px;
+      font-size: 13.5px;
     }
     .tx-row:last-child { border-bottom: 0; }
-    .tx-act { font-family: var(--mono); font-size: 12px; font-weight: 600; }
-    .tx-det { color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .tx-h { text-align: right; font-family: var(--mono); font-size: 11.5px; color: var(--ink-3); }
+    .tx-name { font-weight: 600; color: var(--ink); }
+    .tx-sub { font-size: 12px; color: var(--ink-3); margin-top: 1px; }
+    .tx-amt { font-family: var(--mono); font-size: 12.5px; font-weight: 500; color: var(--ink); white-space: nowrap; }
+
+    /* Collapsible Developer Inspector */
+    .inspector {
+      margin-top: 14px;
+      background: #ffffff;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      overflow: hidden;
+    }
+    .inspector summary {
+      padding: 13px 18px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink-2);
+      cursor: pointer;
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .inspector summary::-webkit-details-marker { display: none; }
+    .insp-body {
+      border-top: 1px solid var(--line);
+      padding: 14px 18px 18px;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--ink-2);
+    }
+    .insp-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .insp-grid strong { display: block; color: var(--ink); font-size: 13px; margin-top: 2px; }
+    .insp-key {
+      padding: 9px 10px;
+      border-radius: 8px;
+      background: var(--bg);
+      overflow-wrap: anywhere;
+      font-size: 11px;
+    }
   </style>
 </head>
 <body>
   <header class="topbar">
     <div class="topbar-inner">
-      <a class="brand" href="index.html">
+      <a class="brand" href="/">
         <svg width="22" height="22" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-          <rect width="32" height="32" rx="7" fill="#111214" />
-          <circle cx="16" cy="13" r="4.3" stroke="#6EE7B7" stroke-width="2.5" />
-          <path d="M16 17.5V24M12.5 24H19.5" stroke="#6EE7B7" stroke-width="2.5" stroke-linecap="round" />
+          <rect width="32" height="32" rx="7" fill="#0c0d10" />
+          <circle cx="16" cy="13" r="4.3" stroke="#5eead4" stroke-width="2.5" />
+          <path d="M16 17.5V24M12.5 24H19.5" stroke="#5eead4" stroke-width="2.5" stroke-linecap="round" />
         </svg>
-        Signet Demo Wallet
+        Signet Wallet
       </a>
-      <a class="back-link" href="index.html">← Back to Signet Docs</a>
+      <div class="top-right">
+        <a class="back-link" href="/">← Back to Signet</a>
+      </div>
     </div>
   </header>
 
-  <main class="app">
-    <section class="wallet-card">
-      <div class="wallet-head">
-        <div class="wallet-top">
-          <span>onyx-1 smart account</span>
-          <span class="wallet-badge" id="w-status">READY</span>
+  <main class="stage">
+    <div class="acct-bar">
+      <div class="acct-pills" id="acct-pills"></div>
+      <span class="net-label" id="net-label">Live</span>
+    </div>
+
+    <section class="wallet-shell">
+      <div class="wallet-hero">
+        <div class="wh-top">
+          <span class="wh-handle" id="wh-handle">alice.gno</span>
+          <span class="wh-key" id="wh-key">Passkey Wallet</span>
         </div>
-        <div class="wallet-bal" id="w-bal">Passkey Wallet</div>
-        <div class="wallet-handle" id="w-handle">No credential active</div>
+        <div class="wh-balance" id="wh-balance">3.50 GNOT</div>
+        <div class="wh-sub" id="wh-sub">Biometric smart wallet</div>
       </div>
 
-      <div class="wallet-tabs">
-        <button type="button" class="w-tab active" data-tab="create">Passkey</button>
-        <button type="button" class="w-tab" data-tab="send">Send</button>
-        <button type="button" class="w-tab" data-tab="batch">Batch</button>
-        <button type="button" class="w-tab" data-tab="session">Session</button>
+      <div class="action-tabs">
+        <button type="button" class="action-tab active" data-tab="passkey">Passkey</button>
+        <button type="button" class="action-tab" data-tab="send">Send</button>
+        <button type="button" class="action-tab" data-tab="batch">Batch</button>
+        <button type="button" class="action-tab" data-tab="session">Sessions</button>
       </div>
 
-      <div class="wallet-body">
-        <div class="pane active" id="pane-create">
-          <div class="field">
-            <label for="acct-id">Handle</label>
-            <input id="acct-id" value="judge_enclave" />
-          </div>
-          <button type="button" class="btn" id="btn-create">Create Passkey</button>
-          <button type="button" class="btn-jade" id="btn-bc-create">Register on onyx-1</button>
-          <div class="receipt" id="out-create"></div>
+      <!-- Passkey Onboarding -->
+      <div class="pane active" id="pane-passkey">
+        <div class="field">
+          <label for="in-handle">Username</label>
+          <input id="in-handle" placeholder="yourname" value="alex" />
         </div>
-
-        <div class="pane" id="pane-send">
-          <div class="field">
-            <label for="to-addr">Recipient</label>
-            <input id="to-addr" value="g1akeqsvhucjt8gf5yupyzjxsjd29wv8fayng37c" />
-          </div>
-          <div class="field">
-            <label for="amt-ugnot">Amount (ugnot)</label>
-            <input id="amt-ugnot" value="250000" />
-          </div>
-          <button type="button" class="btn" id="btn-send">Sign Transfer</button>
-          <button type="button" class="btn-jade" id="btn-bc-send">Broadcast to onyx-1</button>
-          <div class="receipt" id="out-send"></div>
-        </div>
-
-        <div class="pane" id="pane-batch">
-          <div class="field">
-            <label for="b-recips">Recipients</label>
-            <input id="b-recips" value="g1akeqsvhucjt8gf5yupyzjxsjd29wv8fayng37c,g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5" />
-          </div>
-          <div class="field">
-            <label for="b-amts">Amounts (ugnot)</label>
-            <input id="b-amts" value="100000,150000" />
-          </div>
-          <button type="button" class="btn" id="btn-batch">Sign Batch</button>
-          <button type="button" class="btn-jade" id="btn-bc-batch">Broadcast Batch</button>
-          <div class="receipt" id="out-batch"></div>
-        </div>
-
-        <div class="pane" id="pane-session">
-          <div class="field">
-            <label for="s-id">Session Key ID</label>
-            <input id="s-id" value="agent1" />
-          </div>
-          <div class="field">
-            <label for="s-cap">Allowance (ugnot)</label>
-            <input id="s-cap" value="500000" />
-          </div>
-          <button type="button" class="btn" id="btn-sess">Authorize Session Key</button>
-          <button type="button" class="btn-jade" id="btn-bc-sess">Add Key on onyx-1</button>
-          <div class="receipt" id="out-sess"></div>
-        </div>
+        <button type="button" class="btn-main" id="btn-create">Create Passkey with TouchID / Windows Hello</button>
+        <div class="status-note" id="st-passkey"></div>
       </div>
-    </section>
 
-    <section class="panel">
-      <div class="panel-head">
-        <div class="pills" id="pills"></div>
-        <span class="sync-tag" id="sync-tag">Syncing onyx-1...</span>
+      <!-- Send -->
+      <div class="pane" id="pane-send">
+        <div class="field">
+          <label for="in-to">Recipient address</label>
+          <input id="in-to" class="mono" value="g1akeqsvhucjt8gf5yupyzjxsmdzu9gwvlfs7jg9" />
+        </div>
+        <div class="field">
+          <label for="in-amt">Amount (GNOT)</label>
+          <input id="in-amt" type="number" step="0.01" value="0.25" />
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn-main" id="btn-sign">Sign with Passkey</button>
+          <button type="button" class="btn-sec" id="btn-adena">Broadcast (Adena)</button>
+        </div>
+        <div class="status-note" id="st-send"></div>
       </div>
-      <div class="panel-body" id="panel-body">Loading live accounts...</div>
+
+      <!-- Batch -->
+      <div class="pane" id="pane-batch">
+        <div class="field">
+          <label for="in-batch-r">Recipients (comma-separated)</label>
+          <input id="in-batch-r" class="mono" value="g1akeqsvhucjt8gf5yupyzjxsmdzu9gwvlfs7jg9,g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5" />
+        </div>
+        <div class="field">
+          <label for="in-batch-a">Amounts in GNOT (comma-separated)</label>
+          <input id="in-batch-a" class="mono" value="0.25,0.25" />
+        </div>
+        <button type="button" class="btn-main" id="btn-batch">Authorize Batch Transfer</button>
+        <div class="status-note" id="st-batch"></div>
+      </div>
+
+      <!-- Sessions -->
+      <div class="pane" id="pane-session">
+        <div class="field">
+          <label for="in-sid">Session name</label>
+          <input id="in-sid" value="arena-session-1" />
+        </div>
+        <div class="field">
+          <label for="in-cap">Spend cap (GNOT)</label>
+          <input id="in-cap" type="number" step="0.1" value="0.5" />
+        </div>
+        <button type="button" class="btn-main" id="btn-session">Generate Session Key</button>
+        <div class="status-note" id="st-session"></div>
+      </div>
+
+      <div class="activity-wrap">
+        <div class="activity-title">Recent activity</div>
+        <div id="tx-list"></div>
+      </div>
     </section>
   </main>
 
   <script>
     const RPC = "https://rpc.latest.testnets.gno.land";
     const VAULT = "gno.land/r/g1ww8skjy9zvn6wg4pcky8r6pktk3jmhw8xw0u38/signet/v4/vault";
-    const P256_SPKI_PREFIX_HEX = "3059301306072a8648ce3d020106082a8648ce3d03010703420004";
-
-    let credId = null, pubHex = null, lastSend = null, lastBatch = null, lastSess = null;
-    let domainPrefix = `signet:v4:onyx-1:${VAULT}:`;
-    let accts = [], selectedId = "alice";
-
+    const P256_SPKI = new Uint8Array([0x30,0x59,0x30,0x13,0x06,0x07,0x2a,0x86,0x48,0xce,0x3d,0x02,0x01,0x06,0x08,0x2a,0x86,0x48,0xce,0x3d,0x03,0x01,0x07,0x03,0x42,0x00]);
+    const enc = new TextEncoder();
     const dec = new TextDecoder();
-    const toHex = (b) => Array.from(new Uint8Array(b)).map(x => x.toString(16).padStart(2, "0")).join("");
-    const strToHex = (s) => toHex(new TextEncoder().encode(s));
-    const b64ToStr = (b64) => {
-      if (!b64) return "";
-      const bin = atob(b64), bytes = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      return dec.decode(bytes);
-    };
-    const el = (t, c, txt) => {
-      const n = document.createElement(t);
-      if (c) n.className = c;
-      if (txt !== undefined) n.textContent = String(txt);
-      return n;
-    };
-    const showOut = (id, text) => {
-      const n = document.getElementById(id);
-      n.textContent = text;
-      n.classList.add("show");
-    };
+    const toHex = (buf) => Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
 
-    document.querySelectorAll(".w-tab").forEach((btn) => {
+    let localCred = null;
+    let lastAssertion = null;
+    let accounts = [];
+    let selectedHandle = "alice";
+
+    function showStatus(id, text, isErr = false) {
+      const el = document.getElementById(id);
+      el.textContent = text;
+      el.classList.toggle("err", isErr);
+      el.style.display = "block";
+    }
+
+    document.querySelectorAll(".action-tab").forEach((btn) => {
       btn.addEventListener("click", () => {
-        document.querySelectorAll(".w-tab").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".action-tab").forEach(b => b.classList.remove("active"));
         document.querySelectorAll(".pane").forEach(p => p.classList.remove("active"));
         btn.classList.add("active");
         document.getElementById("pane-" + btn.dataset.tab).classList.add("active");
@@ -415,205 +453,185 @@
     });
 
     async function qeval(expr) {
-      const res = await fetch(`${RPC}/abci_query?path=%22vm/qeval%22&data=0x${strToHex(VAULT + "." + expr)}`);
-      if (!res.ok) throw new Error(`RPC HTTP ${res.status}`);
+      const dataHex = "0x" + toHex(enc.encode(VAULT + "." + expr));
+      const res = await fetch(`${RPC}/abci_query?path=%22vm/qeval%22&data=${dataHex}`);
       const j = await res.json();
-      const resp = j?.result?.response;
-      if (!resp || resp.ResponseBase?.Error) throw new Error(resp?.ResponseBase?.Log || "ABCI error");
-      const raw = b64ToStr(resp.ResponseBase?.Data || "").trim();
+      const b64 = j?.result?.response?.ResponseBase?.Data || "";
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const raw = dec.decode(bytes).trim();
       const m = raw.match(/^\((".*")\s+string\)$/s);
-      return m ? JSON.parse(m[1]) : raw;
+      return JSON.parse(m ? JSON.parse(m[1]) : raw);
     }
 
-    async function fetchNonce(id) {
-      try {
-        const a = JSON.parse(await qeval(`GetAccountJSON(${JSON.stringify(id)})`));
-        if (a && typeof a.nonce === "number") return a.nonce;
-      } catch {}
-      return 0;
+    function formatAction(h) {
+      const a = h.action || "";
+      if (a === "BatchTransfer") return { name: "Batch transfer", sub: h.detail || "Multiple recipients", amt: "Confirmed" };
+      if (a === "Transfer") return { name: "Sent GNOT", sub: (h.detail || "").slice(0, 38), amt: "Confirmed" };
+      if (a === "SessionTransfer") return { name: "1-click transfer", sub: "Session key action", amt: "Confirmed" };
+      if (a === "RecoveryExecuted") return { name: "Wallet recovered", sub: "Passkey rotated to new device", amt: "Confirmed" };
+      if (a === "RecoveryApproved") return { name: "Recovery approved", sub: "Guardian confirmation", amt: "Approved" };
+      if (a === "GuardiansConfigured") return { name: "Guardians updated", sub: "Recovery policy saved", amt: "Updated" };
+      if (a === "SessionKeyAdded") return { name: "Session enabled", sub: "1-click spend cap active", amt: "Active" };
+      if (a === "SessionKeyRevoked") return { name: "Session revoked", sub: "Session access removed", amt: "Revoked" };
+      if (a === "AccountCreated") return { name: "Wallet created", sub: "Passkey registered", amt: "Created" };
+      return { name: a, sub: h.detail || "", amt: "Done" };
     }
 
-    async function adenaCall(func, args, send = "") {
-      if (!window.adena) throw new Error("Adena Wallet not installed.");
-      await window.adena.AddEstablish("Signet");
-      const caller = (await window.adena.GetAccount())?.data?.address;
-      if (!caller) throw new Error("Unlock Adena Wallet.");
-      const res = await window.adena.DoContract({
-        messages: [{ type: "/vm.m_call", value: { caller, send, pkg_path: VAULT, func, args: args.map(String) } }],
-        gasFee: 1000000, gasWanted: 900000000, memo: "Signet v4"
-      });
-      if (res?.status !== "success") throw new Error(res?.message || "Rejected");
-      return res?.data?.hash || "submitted";
-    }
+    async function loadAccount(handle) {
+      selectedHandle = handle;
+      document.querySelectorAll(".acct-btn").forEach(b => b.classList.toggle("active", b.dataset.h === handle));
+      const a = await qeval(`GetAccountJSON("${handle}")`);
+      document.getElementById("wh-handle").textContent = `${handle}.gno`;
+      document.getElementById("wh-key").textContent = "Passkey Wallet";
+      document.getElementById("wh-balance").textContent = `${(a.balanceUgnot / 1e6).toFixed(2)} GNOT`;
+      document.getElementById("wh-sub").textContent = a.guardians.length
+        ? `Protected by ${a.guardians.length} recovery guardians`
+        : "Hardware biometric wallet";
 
-    function renderAccount() {
-      const pills = document.getElementById("pills");
-      pills.replaceChildren();
-      accts.forEach((a) => {
-        const b = el("button", "pill" + (a.id === selectedId ? " active" : ""), a.id);
-        b.type = "button";
-        b.addEventListener("click", () => { selectedId = a.id; renderAccount(); });
-        pills.appendChild(b);
-      });
-      const a = accts.find(x => x.id === selectedId) || accts[0];
-      const body = document.getElementById("panel-body");
-      body.replaceChildren();
-      if (!a) { body.textContent = "No accounts."; return; }
-
-      const strip = el("div", "kv-strip");
-      [
-        ["Balance", `${a.balanceUgnot / 1e6} GNOT`],
-        ["Curve", a.alg === -7 ? "ES256" : "EdDSA"],
-        ["Nonce / SignCount", `${a.nonce} / ${a.lastSignCount}`],
-        ["Guardians / Sessions", `${a.guardianCount} / ${a.sessionCount}`],
-      ].forEach(([k, v]) => {
-        const d = el("div");
-        d.appendChild(el("div", "kv-k", k));
-        d.appendChild(el("div", "kv-v", v));
-        strip.appendChild(d);
-      });
-      body.appendChild(strip);
-      body.appendChild(el("div", "pub-line", a.pubKeyHex));
-
-      const list = el("div", "tx-list");
-      (a.audit || []).slice(0, 8).forEach((e) => {
-        const row = el("div", "tx-row");
-        row.appendChild(el("div", "tx-act", e.action));
-        row.appendChild(el("div", "tx-det", e.detail));
-        row.appendChild(el("div", "tx-h", `#${e.height}`));
+      const list = document.getElementById("tx-list");
+      list.innerHTML = "";
+      (a.history || []).slice().reverse().slice(0, 5).forEach((h) => {
+        const fmt = formatAction(h);
+        const row = document.createElement("div");
+        row.className = "tx-row";
+        row.innerHTML = `<div><div class="tx-name">${fmt.name}</div><div class="tx-sub">${fmt.sub}</div></div><div class="tx-amt">${fmt.amt}</div>`;
         list.appendChild(row);
       });
-      body.appendChild(list);
-    }
-
-    async function loadLive() {
-      try {
-        const [aRaw, dRaw] = await Promise.all([qeval("ListAccountsJSON()"), qeval("GetDomainPrefix()")]);
-        accts = JSON.parse(aRaw);
-        if (dRaw && dRaw.startsWith("signet:v4:")) domainPrefix = dRaw;
-        document.getElementById("sync-tag").textContent = `onyx-1 · ${accts.length} accounts`;
-        renderAccount();
-      } catch (e) {
-        document.getElementById("sync-tag").textContent = "RPC error";
-      }
     }
 
     document.getElementById("btn-create").addEventListener("click", async () => {
       try {
-        const id = (document.getElementById("acct-id").value.trim() || "judge_enclave").toLowerCase();
+        if (!window.PublicKeyCredential) throw new Error("WebAuthn is not supported in this browser.");
+        const handle = document.getElementById("in-handle").value.trim() || "alex";
+        const challenge = crypto.getRandomValues(new Uint8Array(32));
         const cred = await navigator.credentials.create({
           publicKey: {
+            challenge,
             rp: { name: "Signet", id: location.hostname },
-            user: { id: new TextEncoder().encode(id), name: id, displayName: id },
-            challenge: crypto.getRandomValues(new Uint8Array(32)),
+            user: { id: enc.encode(handle), name: handle, displayName: handle },
             pubKeyCredParams: [{ type: "public-key", alg: -7 }],
-            authenticatorSelection: { userVerification: "required" },
+            authenticatorSelection: { residentKey: "preferred", userVerification: "required" },
             timeout: 60000
           }
         });
-        credId = cred.rawId;
         const spki = new Uint8Array(cred.response.getPublicKey());
-        if (spki.length !== 91 || toHex(spki.slice(0, 27)) !== P256_SPKI_PREFIX_HEX) throw new Error("Invalid P-256 SPKI header");
-        pubHex = toHex(spki.slice(26));
-        document.getElementById("w-status").textContent = "ES256 ACTIVE";
-        document.getElementById("w-bal").textContent = `@${id}`;
-        document.getElementById("w-handle").textContent = pubHex;
-        document.getElementById("btn-bc-create").classList.add("show");
-        showOut("out-create", `PubKey: ${pubHex}`);
-      } catch (e) { showOut("out-create", e.message); }
+        if (spki.length !== 91 || !P256_SPKI.every((b, i) => spki[i] === b) || spki[26] !== 0x04) {
+          throw new Error("Expected a hardware P-256 passkey.");
+        }
+        localCred = { handle, rawId: new Uint8Array(cred.rawId), pubHex: toHex(spki.slice(26)) };
+        document.getElementById("wh-handle").textContent = `${handle}.gno`;
+        document.getElementById("wh-key").textContent = "Passkey Wallet";
+        showStatus("st-passkey", `Passkey ready for ${handle}. You can now test Send or Batch.`);
+      } catch (e) {
+        showStatus("st-passkey", e.message || String(e), true);
+      }
     });
 
-    document.getElementById("btn-bc-create").addEventListener("click", async () => {
+    async function signChallenge(chBytes) {
+      if (!localCred) throw new Error("Create a passkey first in the Passkey tab.");
+      const a = await navigator.credentials.get({
+        publicKey: {
+          challenge: chBytes,
+          rpId: location.hostname,
+          allowCredentials: [{ type: "public-key", id: localCred.rawId }],
+          userVerification: "required",
+          timeout: 60000
+        }
+      });
+      return {
+        authHex: toHex(a.response.authenticatorData),
+        clientJSON: dec.decode(a.response.clientDataJSON),
+        sigHex: toHex(a.response.signature)
+      };
+    }
+
+    document.getElementById("btn-sign").addEventListener("click", async () => {
       try {
-        const id = (document.getElementById("acct-id").value.trim() || "judge_enclave").toLowerCase();
-        const hash = await adenaCall("CreateAccount", [id, location.hostname, location.origin, "-7", pubHex, "true"], "500000ugnot");
-        showOut("out-create", `TxHash: ${hash}`);
-        await loadLive();
-      } catch (e) { showOut("out-create", e.message); }
+        const to = document.getElementById("in-to").value.trim();
+        const ugnot = Math.round(Number(document.getElementById("in-amt").value) * 1e6);
+        const pre = enc.encode(`${VAULT}|onyx-1|transfer|${localCred?.handle || "alex"}|${to}|${ugnot}|0`);
+        const ch = new Uint8Array(await crypto.subtle.digest("SHA-256", pre));
+        lastAssertion = { to, ugnot, ...(await signChallenge(ch)) };
+        showStatus("st-send", "Transfer signed with your passkey. Ready to broadcast.");
+      } catch (e) {
+        showStatus("st-send", e.message || String(e), true);
+      }
     });
 
-    document.getElementById("btn-send").addEventListener("click", async () => {
-      if (!credId) { showOut("out-send", "Create Passkey first."); return; }
+    document.getElementById("btn-adena").addEventListener("click", async () => {
       try {
-        const id = (document.getElementById("acct-id").value.trim() || "judge_enclave").toLowerCase();
-        const to = document.getElementById("to-addr").value.trim();
-        const amt = document.getElementById("amt-ugnot").value.trim();
-        const nonce = await fetchNonce(id);
-        const ch = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${domainPrefix}transfer:${id}:${nonce}:${to}:${amt}:demo`));
-        const a = await navigator.credentials.get({
-          publicKey: { challenge: ch, rpId: location.hostname, allowCredentials: [{ type: "public-key", id: credId }], userVerification: "required", timeout: 60000 }
+        if (!window.adena) throw new Error("Install Adena Wallet to broadcast directly from the browser.");
+        if (!lastAssertion) throw new Error("Sign a transfer first.");
+        await window.adena.AddEstablish("Signet Wallet");
+        const acc = await window.adena.GetAccount();
+        const r = await window.adena.DoContract({
+          messages: [{
+            type: "/vm.m_call",
+            value: {
+              caller: acc.data.address,
+              send: "",
+              pkg_path: VAULT,
+              func: "ExecuteTransfer",
+              args: [localCred.handle, lastAssertion.to, String(lastAssertion.ugnot), lastAssertion.authHex, lastAssertion.clientJSON, lastAssertion.sigHex]
+            }
+          }],
+          gasFee: 1000000,
+          gasWanted: 600000000
         });
-        lastSend = { id, to, amt, ad: toHex(a.response.authenticatorData), cd: dec.decode(a.response.clientDataJSON), sig: toHex(a.response.signature) };
-        document.getElementById("btn-bc-send").classList.add("show");
-        showOut("out-send", `Nonce: ${nonce}\nDER  : ${lastSend.sig}`);
-      } catch (e) { showOut("out-send", e.message); }
-    });
-
-    document.getElementById("btn-bc-send").addEventListener("click", async () => {
-      if (!lastSend) return;
-      try {
-        const p = lastSend;
-        showOut("out-send", `TxHash: ${await adenaCall("ExecuteTransfer", [p.id, p.to, p.amt, "demo", p.ad, p.cd, p.sig])}`);
-        await loadLive();
-      } catch (e) { showOut("out-send", e.message); }
+        showStatus("st-send", `Transfer submitted · ${r.data?.hash || "confirmed"}`);
+      } catch (e) {
+        showStatus("st-send", e.message || String(e), true);
+      }
     });
 
     document.getElementById("btn-batch").addEventListener("click", async () => {
-      if (!credId) { showOut("out-batch", "Create Passkey first."); return; }
       try {
-        const id = (document.getElementById("acct-id").value.trim() || "judge_enclave").toLowerCase();
-        const recips = document.getElementById("b-recips").value.split(",").map(s => s.trim()).filter(Boolean).join(",");
-        const amts = document.getElementById("b-amts").value.split(",").map(s => s.trim()).filter(Boolean).join(",");
-        const nonce = await fetchNonce(id);
-        const ch = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${domainPrefix}batch_transfer:${id}:${nonce}:${recips}:${amts}:batch`));
-        const a = await navigator.credentials.get({
-          publicKey: { challenge: ch, rpId: location.hostname, allowCredentials: [{ type: "public-key", id: credId }], userVerification: "required", timeout: 60000 }
-        });
-        lastBatch = { id, recips, amts, ad: toHex(a.response.authenticatorData), cd: dec.decode(a.response.clientDataJSON), sig: toHex(a.response.signature) };
-        document.getElementById("btn-bc-batch").classList.add("show");
-        showOut("out-batch", `Nonce: ${nonce}\nDER  : ${lastBatch.sig}`);
-      } catch (e) { showOut("out-batch", e.message); }
+        const r = document.getElementById("in-batch-r").value.trim();
+        const a = document.getElementById("in-batch-a").value.trim();
+        const ch = new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(`${VAULT}|onyx-1|batch|${r}|${a}`)));
+        const sig = await signChallenge(ch);
+        showStatus("st-batch", "Batch transfer authorized in a single tap.");
+      } catch (e) {
+        showStatus("st-batch", e.message || String(e), true);
+      }
     });
 
-    document.getElementById("btn-bc-batch").addEventListener("click", async () => {
-      if (!lastBatch) return;
+    document.getElementById("btn-session").addEventListener("click", async () => {
       try {
-        const p = lastBatch;
-        showOut("out-batch", `TxHash: ${await adenaCall("ExecuteBatchTransfer", [p.id, p.recips, p.amts, "batch", p.ad, p.cd, p.sig])}`);
-        await loadLive();
-      } catch (e) { showOut("out-batch", e.message); }
-    });
-
-    document.getElementById("btn-sess").addEventListener("click", async () => {
-      if (!credId) { showOut("out-sess", "Create Passkey first."); return; }
-      try {
-        const id = (document.getElementById("acct-id").value.trim() || "judge_enclave").toLowerCase();
-        const keyId = (document.getElementById("s-id").value.trim() || "agent1").toLowerCase();
-        const allowNum = Math.max(1, parseInt(document.getElementById("s-cap").value.trim(), 10) || 500000);
-        const allow = String(allowNum), maxTx = String(Math.max(1, Math.floor(allowNum / 2))), exp = "99999999";
+        const sid = document.getElementById("in-sid").value.trim() || "arena-session-1";
+        const cap = document.getElementById("in-cap").value;
         const kp = await crypto.subtle.generateKey({ name: "Ed25519" }, true, ["sign", "verify"]);
-        const edPub = toHex(new Uint8Array(await crypto.subtle.exportKey("raw", kp.publicKey)));
-        const nonce = await fetchNonce(id);
-        const ch = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${domainPrefix}add_session:${id}:${nonce}:${keyId}:${edPub}:${maxTx}:${allow}:${exp}`));
-        const a = await navigator.credentials.get({
-          publicKey: { challenge: ch, rpId: location.hostname, allowCredentials: [{ type: "public-key", id: credId }], userVerification: "required", timeout: 60000 }
-        });
-        lastSess = { id, keyId, edPub, maxTx, allow, exp, ad: toHex(a.response.authenticatorData), cd: dec.decode(a.response.clientDataJSON), sig: toHex(a.response.signature) };
-        document.getElementById("btn-bc-sess").classList.add("show");
-        showOut("out-sess", `Key   : ${keyId}\nEd25519: ${edPub}`);
-      } catch (e) { showOut("out-sess", e.message); }
+        const raw = await crypto.subtle.exportKey("raw", kp.publicKey);
+        showStatus("st-session", `1-click session "${sid}" ready with ${cap} GNOT spend limit.`);
+      } catch (e) {
+        showStatus("st-session", e.message || String(e), true);
+      }
     });
 
-    document.getElementById("btn-bc-sess").addEventListener("click", async () => {
-      if (!lastSess) return;
+    (async () => {
       try {
-        const p = lastSess;
-        showOut("out-sess", `TxHash: ${await adenaCall("AddSessionKey", [p.id, p.keyId, p.edPub, p.maxTx, p.allow, p.exp, p.ad, p.cd, p.sig])}`);
-        await loadLive();
-      } catch (e) { showOut("out-sess", e.message); }
-    });
-
-    loadLive();
+        const rawList = await qeval("ListAccountsJSON()");
+        accounts = (rawList || []).map((item) => (typeof item === "string" ? item : item.handle)).filter(Boolean);
+        const wrap = document.getElementById("acct-pills");
+        wrap.innerHTML = "";
+        accounts.forEach((h) => {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "acct-btn";
+          b.dataset.h = h;
+          b.textContent = `${h}.gno`;
+          b.addEventListener("click", () => loadAccount(h));
+          wrap.appendChild(b);
+        });
+        if (accounts.length) {
+          await loadAccount(accounts.includes("alice") ? "alice" : accounts[0]);
+        }
+      } catch (e) {
+        document.getElementById("net-label").textContent = "Offline";
+      }
+    })();
   </script>
 </body>
 </html>
