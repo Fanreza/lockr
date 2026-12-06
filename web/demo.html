@@ -330,9 +330,10 @@
           <circle cx="16" cy="13" r="4.3" stroke="#5eead4" stroke-width="2.5" />
           <path d="M16 17.5V24M12.5 24H19.5" stroke="#5eead4" stroke-width="2.5" stroke-linecap="round" />
         </svg>
-        Signet Wallet
+        <span id="brand-name">Signet Wallet</span>
       </a>
       <div class="top-right">
+        <a class="back-link" href="dashboard.html">Dashboard</a>
         <a class="back-link" href="/">← Back to Signet</a>
       </div>
     </div>
@@ -610,10 +611,27 @@
       }
     });
 
+    // Sync App Name, Brand Color & Policy Cap from Signet Developer Dashboard
+    try {
+      const saved = JSON.parse(localStorage.getItem("signet_console_v1") || "null");
+      const app = saved?.apps?.find((a) => a.id === saved.activeAppId) || saved?.apps?.[0];
+      if (app) {
+        document.getElementById("brand-name").textContent = `${app.name} Wallet`;
+        if (app.color) {
+          document.querySelector(".wallet-hero").style.background = app.color;
+          document.querySelectorAll(".btn-main").forEach((b) => { b.style.background = app.color; });
+        }
+        const activePol = (app.policies || []).find((p) => p.active);
+        if (activePol) {
+          document.getElementById("in-cap").value = activePol.allowance;
+        }
+      }
+    } catch {}
+
     (async () => {
       try {
         const rawList = await qeval("ListAccountsJSON()");
-        accounts = (rawList || []).map((item) => (typeof item === "string" ? item : item.handle)).filter(Boolean);
+        accounts = (rawList || []).map((item) => (typeof item === "string" ? item : (item.id || item.handle))).filter(Boolean);
         const wrap = document.getElementById("acct-pills");
         wrap.innerHTML = "";
         accounts.forEach((h) => {

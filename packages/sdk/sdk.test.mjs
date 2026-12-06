@@ -2,6 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   SignetClient,
+  SignetApp,
+  SignetServerClient,
+  createPolicy,
+  evaluatePolicy,
   extractP256PublicKeyFromSPKI,
   buildAdenaContractMessage,
   buildGnokeyCallArgs,
@@ -73,4 +77,30 @@ test("extractP256PublicKeyFromSPKI validates P-256 SPKI OID header and tx builde
 
   const cli = buildGnokeyCallArgs({ func: "CreateAccount", args: ["bob"], send: "1000000ugnot" });
   assert.ok(cli.includes("-send") && cli.includes("1000000ugnot"));
+});
+
+test("SignetApp, PolicyEngine, and SignetServerClient enforce guardrails and manage embedded wallets", async () => {
+  const pol = createPolicy({
+    id: "pol_agent_cap",
+    name: "Agent Spend Cap",
+    maxPerTxUgnot: 1_000_000,
+    maxSessionAllowanceUgnot: 3_000_000,
+    allowedRecipients: ["g1allowed"],
+  });
+  assert.equal(evaluatePolicy(pol, { to: "g1allowed", amountUgnot: 500_000 }).allowed, true);
+  assert.equal(evaluatePolicy(pol, { to: "g1allowed", amountUgnot: 2_000_000 }).allowed, false);
+  assert.equal(evaluatePolicy(pol, { to: "g1blocked", amountUgnot: 100_000 }).allowed, false);
+
+  const app = new SignetApp({ appId: "sig_live_testapp", policies: [pol] });
+  const state = await app.loginWithHandle("alice");
+  assert.equal(state.authenticated, true);
+  assert.equal(state.wallets[0].handle, "alice");
+  assert.equal(app.checkPolicy("pol_agent_cap", { to: "g1allowed", amountUgnot: 500_000 }).allowed, true);
+  app.logout();
+  assert.equal(app.getState().authenticated, false);
+
+  const srv = new SignetServerClient({ appId: "sig_live_testapp", appSecret: "sec_test_123" });
+  srv.attachPolicy(pol);
+  const w = await srv.getWallet("alice");
+  assert.equal(w.id, "alice");
 });

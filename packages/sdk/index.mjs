@@ -215,3 +215,152 @@ export class SignetClient {
     return this.abciQuery("vm/qrender", `${this.config.vaultPath}:${path}`);
   }
 }
+
+export function createPolicy(policy = {}) {
+  const id = String(policy.id || `pol_${Math.random().toString(36).slice(2, 10)}`);
+  return {
+    id,
+    name: String(policy.name || "Default Policy"),
+    maxPerTxUgnot: Number(policy.maxPerTxUgnot ?? 5_000_000),
+    maxSessionAllowanceUgnot: Number(policy.maxSessionAllowanceUgnot ?? 25_000_000),
+    allowedRecipients: Array.isArray(policy.allowedRecipients) ? [...policy.allowedRecipients] : [],
+    expiresAtHeight: Number(policy.expiresAtHeight ?? 0),
+    requireBiometric: policy.requireBiometric !== false,
+  };
+}
+
+export function evaluatePolicy(policy, action = {}) {
+  if (!policy) return { allowed: true };
+  const amount = Number(action.amountUgnot ?? 0);
+  const spent = Number(action.spentSoFarUgnot ?? 0);
+  const currentHeight = Number(action.currentHeight ?? 0);
+  const to = String(action.to || "");
+
+  if (policy.maxPerTxUgnot > 0 && amount > policy.maxPerTxUgnot) {
+    return { allowed: false, reason: `Amount ${amount} exceeds maxPerTxUgnot (${policy.maxPerTxUgnot})` };
+  }
+  if (policy.maxSessionAllowanceUgnot > 0 && spent + amount > policy.maxSessionAllowanceUgnot) {
+    return { allowed: false, reason: `Cumulative spend exceeds maxSessionAllowanceUgnot (${policy.maxSessionAllowanceUgnot})` };
+  }
+  if (policy.allowedRecipients?.length > 0 && to && !policy.allowedRecipients.includes(to)) {
+    return { allowed: false, reason: `Recipient ${to} is not in policy allowlist` };
+  }
+  if (policy.expiresAtHeight > 0 && currentHeight > policy.expiresAtHeight) {
+    return { allowed: false, reason: `Policy expired at height ${policy.expiresAtHeight}` };
+  }
+  return { allowed: true };
+}
+
+export class SignetApp {
+  constructor(options = {}) {
+    if (!options.appId) throw new Error("SignetApp requires an appId (e.g. sig_live_...)");
+    this.appId = String(options.appId);
+    this.loginMethods = options.loginMethods || ["passkey", "email", "wallet"];
+    this.embeddedWallets = options.embeddedWallets || { createOnLogin: "users-without-wallets" };
+    this.client = new SignetClient(options.config);
+    this.policies = new Map();
+    (options.policies || []).forEach((p) => {
+      const pol = createPolicy(p);
+      this.policies.set(pol.id, pol);
+    });
+    this._listeners = new Set();
+    this._state = {
+      ready: true,
+      authenticated: false,
+      user: null,
+      wallets: [],
+    };
+  }
+
+  getState() {
+    return {
+      appId: this.appId,
+      loginMethods: this.loginMethods,
+      embeddedWallets: this.embeddedWallets,
+      ...this._state,
+    };
+  }
+
+  subscribe(listener) {
+    this._listeners.add(listener);
+    return () => this._listeners.delete(listener);
+  }
+
+  _emit() {
+    const snap = this.getState();
+    this._listeners.forEach((fn) => fn(snap));
+  }
+
+  attachPolicy(policy) {
+    const pol = createPolicy(policy);
+    this.policies.set(pol.id, pol);
+    return pol;
+  }
+
+  checkPolicy(policyId, action) {
+    return evaluatePolicy(this.policies.get(policyId), action);
+  }
+
+  async loginWithHandle(handle) {
+    const account = await this.client.getAccount(handle);
+    const wallet = {
+      walletClientType: "signet",
+      handle,
+      balanceUgnot: account?.balanceUgnot ?? 0,
+      hasGuardians: (account?.guardianCount ?? 0) > 0,
+      sessionCount: account?.sessionCount ?? 0,
+    };
+    this._state = {
+      ready: true,
+      authenticated: true,
+      user: { id: `did:signet:${handle}`, handle, linkedAccounts: ["passkey"] },
+      wallets: [wallet],
+    };
+    this._emit();
+    return this.getState();
+  }
+
+  logout() {
+    this._state = { ready: true, authenticated: false, user: null, wallets: [] };
+    this._emit();
+  }
+}
+
+export class SignetServerClient {
+  constructor(options = {}) {
+    if (!options.appId || !options.appSecret) {
+      throw new Error("SignetServerClient requires appId and appSecret");
+    }
+    this.appId = String(options.appId);
+    this.appSecret = String(options.appSecret);
+    this.client = new SignetClient(options.config);
+    this.policies = new Map();
+  }
+
+  attachPolicy(policy) {
+    const pol = createPolicy(policy);
+    this.policies.set(pol.id, pol);
+    return pol;
+  }
+
+  async getWallet(handle) {
+    return this.client.getAccount(handle);
+  }
+
+  async listWallets(offset = 0, limit = 20) {
+    return this.client.listAccountsPaginated(offset, limit);
+  }
+
+  async prepareAgentSession({ accountId, keyId, edPubHex, policyId, expiryHeight }) {
+    const pol = this.policies.get(policyId) || createPolicy();
+    const challengeHex = await this.client.computeSessionAddChallenge(
+      accountId,
+      keyId,
+      edPubHex,
+      pol.maxPerTxUgnot,
+      pol.maxSessionAllowanceUgnot,
+      expiryHeight
+    );
+    return { appId: this.appId, accountId, keyId, policy: pol, challengeHex };
+  }
+}

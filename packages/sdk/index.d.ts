@@ -89,3 +89,64 @@ export class SignetClient {
   computeCancelRecoveryChallenge(accountId: string): Promise<string>;
   renderVault(path?: string): Promise<string>;
 }
+
+export interface SignetPolicy {
+  id: string;
+  name: string;
+  maxPerTxUgnot: number;
+  maxSessionAllowanceUgnot: number;
+  allowedRecipients: string[];
+  expiresAtHeight: number;
+  requireBiometric: boolean;
+}
+
+export interface PolicyEvaluation {
+  allowed: boolean;
+  reason?: string;
+}
+
+export function createPolicy(policy?: Partial<SignetPolicy>): SignetPolicy;
+export function evaluatePolicy(
+  policy: SignetPolicy | undefined,
+  action?: { to?: string; amountUgnot?: number; spentSoFarUgnot?: number; currentHeight?: number }
+): PolicyEvaluation;
+
+export class SignetApp {
+  appId: string;
+  client: SignetClient;
+  constructor(options: {
+    appId: string;
+    loginMethods?: string[];
+    embeddedWallets?: { createOnLogin?: "all-users" | "users-without-wallets" | "off" };
+    policies?: Array<Partial<SignetPolicy>>;
+    config?: SignetConfig;
+  });
+  getState(): {
+    appId: string;
+    ready: boolean;
+    authenticated: boolean;
+    user: { id: string; handle: string; linkedAccounts: string[] } | null;
+    wallets: Array<{ walletClientType: "signet"; handle: string; balanceUgnot: number; hasGuardians: boolean; sessionCount: number }>;
+  };
+  subscribe(listener: (state: ReturnType<SignetApp["getState"]>) => void): () => void;
+  attachPolicy(policy: Partial<SignetPolicy>): SignetPolicy;
+  checkPolicy(policyId: string, action: { to?: string; amountUgnot?: number; spentSoFarUgnot?: number; currentHeight?: number }): PolicyEvaluation;
+  loginWithHandle(handle: string): Promise<ReturnType<SignetApp["getState"]>>;
+  logout(): void;
+}
+
+export class SignetServerClient {
+  appId: string;
+  client: SignetClient;
+  constructor(options: { appId: string; appSecret: string; config?: SignetConfig });
+  attachPolicy(policy: Partial<SignetPolicy>): SignetPolicy;
+  getWallet(handle: string): Promise<SignetAccount | null>;
+  listWallets(offset?: number, limit?: number): Promise<SignetAccount[]>;
+  prepareAgentSession(params: {
+    accountId: string;
+    keyId: string;
+    edPubHex: string;
+    policyId?: string;
+    expiryHeight: number;
+  }): Promise<{ appId: string; accountId: string; keyId: string; policy: SignetPolicy; challengeHex: string }>;
+}
