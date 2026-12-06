@@ -3,400 +3,680 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>Signet: Native P-256 Passkey Smart Accounts on Gno.land</title>
+  <title>Signet: Native P-256 Passkey Smart Accounts for Gno.land</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg: #08090c;
-      --surface: #111318;
-      --surface-2: #171a21;
-      --border: rgba(255, 255, 255, 0.09);
-      --border-strong: rgba(255, 255, 255, 0.17);
-      --fg: #f4f5f7;
-      --muted: #8e95a3;
-      --accent: #34d399;
-      --accent-soft: rgba(52, 211, 153, 0.12);
-      --accent-ink: #051610;
-      --amber: #f59e0b;
+      --bg: #f7f6f2;
+      --surface: #ffffff;
+      --surface-subtle: #f0eee8;
+      --ink: #111214;
+      --ink-2: #4b5059;
+      --ink-3: #7b818c;
+      --line: #e4e2da;
+      --line-strong: #cfccc2;
+      --code-bg: #111317;
+      --code-line: #232730;
+      --code-fg: #e8ecf2;
+      --code-muted: #8b94a3;
+      --jade: #0d7a5f;
+      --jade-bg: #eaf6f2;
+      --jade-line: #bce3d6;
       --display: "Space Grotesk", system-ui, sans-serif;
       --sans: "Plus Jakarta Sans", system-ui, sans-serif;
       --mono: "JetBrains Mono", ui-monospace, monospace;
+      --radius: 14px;
+      --shadow-sm: 0 1px 2px rgba(17, 18, 20, 0.04);
+      --shadow-md: 0 12px 32px rgba(17, 18, 20, 0.06), 0 1px 2px rgba(17, 18, 20, 0.04);
     }
 
     * { box-sizing: border-box; }
     html { scroll-behavior: smooth; }
     body {
       margin: 0;
-      background:
-        radial-gradient(900px 500px at 85% -10%, rgba(52, 211, 153, 0.09), transparent 65%),
-        radial-gradient(700px 420px at 10% 10%, rgba(245, 158, 11, 0.05), transparent 65%),
-        var(--bg);
-      color: var(--fg);
+      background: var(--bg);
+      color: var(--ink);
       font-family: var(--sans);
+      font-size: 15px;
       line-height: 1.55;
       -webkit-font-smoothing: antialiased;
     }
 
-    .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px 96px; }
+    .container { max-width: 1120px; margin: 0 auto; padding: 0 28px; }
 
-    /* Sticky Topbar */
+    /* Navigation */
     .topbar {
       position: sticky;
       top: 0;
-      z-index: 30;
-      background: rgba(8, 9, 12, 0.82);
-      backdrop-filter: blur(14px);
-      border-bottom: 1px solid var(--border);
+      z-index: 40;
+      background: rgba(247, 246, 242, 0.88);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--line);
     }
     .topbar-inner {
-      max-width: 1080px;
+      max-width: 1120px;
       margin: 0 auto;
-      padding: 14px 24px;
+      padding: 14px 28px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 16px;
+      gap: 20px;
     }
     .brand {
       display: inline-flex;
       align-items: center;
       gap: 10px;
+      text-decoration: none;
+      color: var(--ink);
       font-family: var(--display);
-      font-size: 20px;
+      font-size: 19px;
       font-weight: 700;
       letter-spacing: -0.03em;
-      color: var(--fg);
-      text-decoration: none;
     }
-    .nav { display: flex; align-items: center; gap: 18px; font-size: 13px; }
+    .brand-ver {
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--ink-3);
+      padding: 2px 6px;
+      border: 1px solid var(--line);
+      border-radius: 5px;
+      background: var(--surface);
+    }
+    .nav {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      font-size: 13.5px;
+      font-weight: 500;
+    }
     .nav a {
-      color: var(--muted);
+      color: var(--ink-2);
       text-decoration: none;
-      transition: color 150ms ease;
+      transition: color 140ms ease;
     }
-    .nav a:hover { color: var(--fg); }
-    .nav-cta {
-      padding: 7px 14px;
-      border-radius: 9px;
-      border: 1px solid var(--border-strong);
-      color: var(--fg) !important;
+    .nav a:hover { color: var(--ink); }
+    .nav-btn {
+      padding: 7px 13px;
+      border-radius: 8px;
+      background: var(--ink);
+      color: #ffffff !important;
       font-family: var(--mono);
       font-size: 12px;
-      transition: border-color 150ms ease, background 150ms ease;
+      font-weight: 500;
+      transition: opacity 140ms ease;
     }
-    .nav-cta:hover { border-color: var(--accent); background: var(--accent-soft); }
+    .nav-btn:hover { opacity: 0.88; }
 
-    /* Hero Split */
+    /* Hero */
     .hero {
+      padding: 68px 0 64px;
       display: grid;
-      grid-template-columns: 1.05fr 0.95fr;
-      gap: 40px;
-      align-items: center;
-      padding: 64px 0 56px;
-      border-bottom: 1px solid var(--border);
+      grid-template-columns: 1.02fr 0.98fr;
+      gap: 48px;
+      align-items: start;
+      border-bottom: 1px solid var(--line);
     }
-    @media (max-width: 860px) {
-      .hero { grid-template-columns: 1fr; padding: 40px 0 40px; gap: 28px; }
+    @media (max-width: 920px) {
+      .hero { grid-template-columns: 1fr; padding: 44px 0; gap: 32px; }
+      .nav a:not(.nav-btn) { display: none; }
     }
     h1 {
       margin: 0;
       font-family: var(--display);
-      font-size: clamp(2.35rem, 4.8vw, 3.55rem);
+      font-size: clamp(2.5rem, 4.6vw, 3.65rem);
       font-weight: 700;
-      line-height: 1.06;
-      letter-spacing: -0.035em;
+      line-height: 1.05;
+      letter-spacing: -0.04em;
+      color: var(--ink);
     }
-    h1 span { color: var(--accent); }
-    .lead {
+    .hero-copy {
       margin: 20px 0 0;
-      color: var(--muted);
-      font-size: 16px;
-      max-width: 480px;
+      font-size: 16.5px;
+      color: var(--ink-2);
+      max-width: 470px;
+      line-height: 1.6;
     }
-    .metrics {
-      margin-top: 32px;
+    .hero-actions {
+      margin-top: 28px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .btn-dark {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 11px 18px;
+      border-radius: 9px;
+      background: var(--ink);
+      color: #ffffff;
+      text-decoration: none;
+      font-size: 13.5px;
+      font-weight: 600;
+      border: 1px solid var(--ink);
+      cursor: pointer;
+      transition: opacity 140ms ease;
+    }
+    .btn-dark:hover { opacity: 0.88; }
+    .btn-outline {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 11px 18px;
+      border-radius: 9px;
+      background: var(--surface);
+      color: var(--ink);
+      text-decoration: none;
+      font-size: 13.5px;
+      font-weight: 600;
+      border: 1px solid var(--line-strong);
+      cursor: pointer;
+      transition: border-color 140ms ease, background 140ms ease;
+    }
+    .btn-outline:hover { border-color: var(--ink); background: #ffffff; }
+
+    /* Stat Strip */
+    .stat-strip {
+      margin-top: 40px;
+      padding-top: 24px;
+      border-top: 1px solid var(--line);
       display: grid;
       grid-template-columns: repeat(3, 1fr);
-      gap: 14px;
+      gap: 20px;
     }
-    .metric {
-      padding-top: 14px;
-      border-top: 1px solid var(--border);
-    }
-    .metric-val {
+    .stat-val {
       font-family: var(--display);
       font-size: 26px;
       font-weight: 700;
-      letter-spacing: -0.02em;
-      color: var(--fg);
+      letter-spacing: -0.03em;
+      font-variant-numeric: tabular-nums;
+      color: var(--ink);
     }
-    .metric-lbl {
+    .stat-lbl {
       margin-top: 2px;
-      font-size: 12px;
-      color: var(--muted);
+      font-size: 12.5px;
+      color: var(--ink-3);
     }
 
-    /* Interactive Enclave Panel */
-    .enclave {
+    /* Interactive Passkey Workbench */
+    .workbench {
       background: var(--surface);
-      border: 1px solid var(--border-strong);
-      border-radius: 20px;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      box-shadow: var(--shadow-md);
       overflow: hidden;
-      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.55);
     }
-    .enclave-head {
+    .wb-header {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--line);
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 14px 18px;
-      background: var(--surface-2);
-      border-bottom: 1px solid var(--border);
+      gap: 12px;
+      background: #fcfbf9;
     }
-    .tabs {
+    .seg-tabs {
       display: inline-flex;
-      gap: 4px;
-      background: var(--bg);
-      padding: 4px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
+      gap: 2px;
+      padding: 3px;
+      background: var(--surface-subtle);
+      border-radius: 8px;
+      border: 1px solid var(--line);
     }
-    .tab {
+    .seg-tab {
       border: 0;
       background: transparent;
-      color: var(--muted);
+      color: var(--ink-2);
       font-family: var(--sans);
-      font-size: 12px;
+      font-size: 12.5px;
       font-weight: 600;
-      padding: 6px 12px;
-      border-radius: 7px;
+      padding: 5px 11px;
+      border-radius: 6px;
       cursor: pointer;
-      transition: all 160ms ease;
+      transition: background 140ms ease, color 140ms ease;
     }
-    .tab.active {
-      background: var(--fg);
-      color: var(--bg);
+    .seg-tab.active {
+      background: var(--surface);
+      color: var(--ink);
+      box-shadow: var(--shadow-sm);
     }
-    .curve-tag {
+    .curve-chip {
       font-family: var(--mono);
       font-size: 11px;
-      color: var(--accent);
+      font-weight: 600;
+      color: var(--jade);
+      background: var(--jade-bg);
+      border: 1px solid var(--jade-line);
+      padding: 3px 8px;
+      border-radius: 6px;
     }
-    .enclave-body { padding: 20px; }
-    .pane { display: none; animation: fadeIn 200ms ease; }
+
+    .wb-body { padding: 20px; }
+    .pane { display: none; }
     .pane.active { display: block; }
-    @keyframes fadeIn {
-      from { opacity: 0; transform: translateY(6px); }
-      to { opacity: 1; transform: translateY(0); }
+
+    /* Hardware Key Visual Card inside Passkey Tab */
+    .key-preview {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 14px 16px;
+      margin-bottom: 16px;
+      border-radius: 11px;
+      background: var(--code-bg);
+      color: var(--code-fg);
+      border: 1px solid var(--code-line);
+    }
+    .key-preview-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .key-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 9px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      color: #6ee7b7;
+    }
+    .key-meta-title {
+      font-family: var(--display);
+      font-size: 14px;
+      font-weight: 600;
+      color: #ffffff;
+    }
+    .key-meta-sub {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--code-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 260px;
+    }
+    .key-status {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: #6ee7b7;
+      flex-shrink: 0;
     }
 
     .field { margin-bottom: 12px; }
     .field label {
       display: block;
-      font-size: 11px;
-      font-family: var(--mono);
-      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink-2);
       margin-bottom: 5px;
     }
     .field input {
       width: 100%;
-      background: var(--bg);
-      color: var(--fg);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px 12px;
+      padding: 9px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--line-strong);
+      background: var(--surface);
+      color: var(--ink);
       font-family: var(--mono);
-      font-size: 12px;
-      transition: border-color 150ms ease;
+      font-size: 12.5px;
+      transition: border-color 140ms ease;
     }
-    .field input:focus { outline: none; border-color: var(--accent); }
-    .row-2 { display: grid; grid-template-columns: 1.4fr 1fr; gap: 10px; }
+    .field input:focus { outline: none; border-color: var(--ink); }
+    .row-2 { display: grid; grid-template-columns: 1.45fr 1fr; gap: 10px; }
 
-    .btn-primary {
+    .btn-submit {
       width: 100%;
-      margin-top: 6px;
+      margin-top: 4px;
+      padding: 11px 16px;
+      border-radius: 9px;
+      border: 0;
+      background: var(--ink);
+      color: #ffffff;
+      font-family: var(--sans);
+      font-size: 13.5px;
+      font-weight: 600;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       gap: 8px;
-      background: var(--accent);
-      color: var(--accent-ink);
-      border: 0;
-      border-radius: 11px;
-      padding: 12px 16px;
+      cursor: pointer;
+      transition: opacity 140ms ease;
+    }
+    .btn-submit:hover { opacity: 0.9; }
+    .btn-broadcast {
+      width: 100%;
+      margin-top: 8px;
+      padding: 10px 14px;
+      border-radius: 9px;
+      border: 1px solid var(--jade-line);
+      background: var(--jade-bg);
+      color: var(--jade);
       font-family: var(--sans);
       font-size: 13px;
-      font-weight: 700;
+      font-weight: 600;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
       cursor: pointer;
-      transition: transform 130ms ease, opacity 150ms ease;
     }
-    .btn-primary:hover { opacity: 0.93; }
-    .btn-primary:active { transform: scale(0.98); }
+    .btn-broadcast:hover { background: #dcf1ea; }
 
-    .console {
+    .receipt {
       margin-top: 14px;
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 12px;
       padding: 12px 14px;
+      border-radius: 10px;
+      background: var(--code-bg);
+      color: var(--code-fg);
+      border: 1px solid var(--code-line);
       font-family: var(--mono);
-      font-size: 11px;
-      color: #cbd5e1;
+      font-size: 11.5px;
+      line-height: 1.6;
       white-space: pre-wrap;
       word-break: break-all;
-      min-height: 92px;
-      max-height: 190px;
+      max-height: 165px;
       overflow-y: auto;
     }
 
-    /* Section Grid */
-    .section { padding: 56px 0 0; }
+    /* Verification Pipeline Strip */
+    .pipeline {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      border-top: 1px solid var(--line);
+      background: #fcfbf9;
+    }
+    .pipe-step {
+      padding: 10px 12px;
+      border-right: 1px solid var(--line);
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--ink-3);
+    }
+    .pipe-step:last-child { border-right: 0; }
+    .pipe-step strong {
+      display: block;
+      font-family: var(--sans);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink);
+      margin-bottom: 1px;
+    }
+    .pipe-step.done { background: var(--jade-bg); color: var(--jade); }
+    .pipe-step.done strong { color: var(--jade); }
+
+    /* Sections */
+    .section {
+      padding: 64px 0;
+      border-bottom: 1px solid var(--line);
+    }
     .section-head {
       display: flex;
-      flex-wrap: wrap;
-      align-items: baseline;
+      align-items: flex-end;
       justify-content: space-between;
-      gap: 12px;
-      margin-bottom: 24px;
+      gap: 20px;
+      margin-bottom: 28px;
     }
     .section-head h2 {
       margin: 0;
       font-family: var(--display);
-      font-size: 26px;
+      font-size: 28px;
       font-weight: 700;
-      letter-spacing: -0.025em;
+      letter-spacing: -0.03em;
     }
-    .section-head span {
+    .section-head p {
+      margin: 0;
       font-family: var(--mono);
       font-size: 12px;
-      color: var(--muted);
+      color: var(--ink-3);
+    }
+    @media (max-width: 720px) {
+      .section-head { flex-direction: column; align-items: flex-start; gap: 6px; }
     }
 
-    /* Gas Benchmark Bars */
-    .bench-list {
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      background: var(--surface);
-      padding: 22px;
+    /* Library Grid (Modules + Code) */
+    .lib-grid {
       display: grid;
-      gap: 16px;
+      grid-template-columns: 0.85fr 1.15fr;
+      gap: 24px;
+      align-items: start;
     }
-    .bench-row { display: grid; gap: 6px; }
-    .bench-top {
-      display: flex;
-      justify-content: space-between;
-      gap: 12px;
-      font-size: 13px;
-    }
-    .bench-val { font-family: var(--mono); color: var(--muted); font-size: 12px; }
-    .bench-row.best .bench-val { color: var(--accent); font-weight: 700; }
-    .bar-track {
-      height: 8px;
-      border-radius: 99px;
-      background: rgba(255, 255, 255, 0.06);
+    @media (max-width: 900px) { .lib-grid { grid-template-columns: 1fr; } }
+
+    .mod-list {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
       overflow: hidden;
     }
-    .bar-fill {
-      height: 100%;
-      border-radius: 99px;
-      background: #3f4654;
-      transition: width 700ms cubic-bezier(0.22, 1, 0.36, 1);
+    .mod-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 15px 18px;
+      border-bottom: 1px solid var(--line);
+      text-decoration: none;
+      color: inherit;
+      transition: background 140ms ease;
     }
-    .bench-row.best .bar-fill { background: var(--accent); }
+    .mod-item:last-child { border-bottom: 0; }
+    .mod-item:hover { background: #faf9f6; }
+    .mod-name {
+      font-family: var(--mono);
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+    .mod-desc {
+      margin-top: 2px;
+      font-size: 12.5px;
+      color: var(--ink-2);
+    }
+    .mod-block {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: var(--jade);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
 
-    /* Live Vault Inspector */
-    .vault-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 20px;
+    /* Dark Code Frame */
+    .code-frame {
+      background: var(--code-bg);
+      border: 1px solid var(--code-line);
+      border-radius: var(--radius);
+      overflow: hidden;
+      box-shadow: var(--shadow-md);
     }
-    @media (max-width: 780px) { .vault-grid { grid-template-columns: 1fr; } }
-    .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 22px;
-    }
-    .acct-head {
+    .code-head {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--code-line);
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      padding-bottom: 14px;
-      border-bottom: 1px solid var(--border);
     }
-    .acct-name {
-      font-family: var(--display);
-      font-size: 20px;
-      font-weight: 700;
-    }
-    .acct-alg {
+    .code-tabs { display: flex; gap: 4px; }
+    .code-tab {
+      border: 0;
+      background: transparent;
+      color: var(--code-muted);
       font-family: var(--mono);
-      font-size: 11px;
-      color: var(--accent);
-      background: var(--accent-soft);
-      padding: 4px 8px;
+      font-size: 12px;
+      padding: 5px 10px;
       border-radius: 6px;
+      cursor: pointer;
     }
-    .kv-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 10px;
-      margin-top: 14px;
+    .code-tab.active {
+      background: rgba(255, 255, 255, 0.1);
+      color: #ffffff;
     }
-    .kv .k { font-size: 11px; color: var(--muted); }
-    .kv .v { font-family: var(--mono); font-size: 14px; font-weight: 600; margin-top: 2px; }
-    .pubkey-box {
-      margin-top: 14px;
-      padding: 10px 12px;
-      border-radius: 10px;
-      background: var(--bg);
-      border: 1px solid var(--border);
+    .copy-btn {
+      border: 1px solid #303642;
+      background: transparent;
+      color: var(--code-fg);
       font-family: var(--mono);
-      font-size: 11px;
-      color: var(--muted);
+      font-size: 11.5px;
+      padding: 4px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .copy-btn:hover { background: rgba(255, 255, 255, 0.08); }
+    .code-body {
+      margin: 0;
+      padding: 18px 20px;
+      font-family: var(--mono);
+      font-size: 12.5px;
+      line-height: 1.65;
+      color: var(--code-fg);
+      overflow-x: auto;
+      white-space: pre;
+    }
+
+    /* Benchmarks Table */
+    .bench-card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 24px;
+    }
+    .bench-row {
+      display: grid;
+      grid-template-columns: 280px 1fr 180px;
+      gap: 18px;
+      align-items: center;
+      padding: 13px 0;
+      border-bottom: 1px solid var(--line);
+    }
+    .bench-row:last-child { border-bottom: 0; padding-bottom: 0; }
+    .bench-row:first-child { padding-top: 0; }
+    @media (max-width: 780px) {
+      .bench-row { grid-template-columns: 1fr; gap: 8px; }
+    }
+    .bench-name { font-size: 13.5px; font-weight: 600; color: var(--ink); }
+    .bench-track {
+      height: 10px;
+      border-radius: 5px;
+      background: var(--surface-subtle);
+      overflow: hidden;
+    }
+    .bench-fill {
+      height: 100%;
+      border-radius: 5px;
+      background: #9ca3af;
+    }
+    .bench-row.best .bench-fill { background: var(--jade); }
+    .bench-val {
+      text-align: right;
+      font-family: var(--mono);
+      font-size: 12.5px;
+      font-variant-numeric: tabular-nums;
+      color: var(--ink-2);
+    }
+    .bench-row.best .bench-val { color: var(--jade); font-weight: 600; }
+
+    /* Live onyx-1 Inspector */
+    .inspector {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+    .insp-bar {
+      padding: 14px 20px;
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      background: #fcfbf9;
+    }
+    .acct-pills { display: flex; gap: 6px; flex-wrap: wrap; }
+    .acct-pill {
+      border: 1px solid var(--line-strong);
+      background: var(--surface);
+      color: var(--ink-2);
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 5px 12px;
+      border-radius: 7px;
+      cursor: pointer;
+    }
+    .acct-pill.active {
+      background: var(--ink);
+      border-color: var(--ink);
+      color: #ffffff;
+    }
+    .insp-status {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--jade);
+    }
+    .insp-body { padding: 22px 24px; }
+    .insp-stats {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 14px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--line);
+    }
+    @media (max-width: 780px) { .insp-stats { grid-template-columns: repeat(2, 1fr); } }
+    .insp-k { font-size: 11.5px; color: var(--ink-3); font-weight: 500; }
+    .insp-v {
+      margin-top: 3px;
+      font-family: var(--mono);
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+    .insp-pub {
+      margin-top: 16px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--line);
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: var(--ink-2);
       word-break: break-all;
     }
-    .audit-list { margin-top: 14px; display: grid; gap: 8px; }
-    .audit-row {
-      display: flex;
-      justify-content: space-between;
+    .ledger { margin-top: 16px; }
+    .ledger-row {
+      display: grid;
+      grid-template-columns: 160px 1fr 120px 88px;
       gap: 12px;
-      padding: 10px 12px;
-      border-radius: 10px;
-      background: var(--bg);
-      border: 1px solid var(--border);
-      font-size: 12px;
+      align-items: center;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--line);
+      font-size: 13px;
     }
-    .audit-row code { font-family: var(--mono); color: var(--accent); font-size: 11px; }
-    .proof-link {
+    .ledger-row:last-child { border-bottom: 0; }
+    @media (max-width: 720px) { .ledger-row { grid-template-columns: 1fr 80px; } .ledger-signer { display: none; } }
+    .ledger-action {
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+    .ledger-detail { color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ledger-signer { font-family: var(--mono); font-size: 11.5px; color: var(--jade); }
+    .ledger-height { text-align: right; font-family: var(--mono); font-size: 12px; color: var(--ink-3); }
+
+    footer {
+      padding: 36px 0 56px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 12px 14px;
-      border-radius: 10px;
-      background: var(--bg);
-      border: 1px solid var(--border);
-      color: var(--fg);
-      text-decoration: none;
-      font-size: 13px;
-      transition: border-color 150ms ease;
-    }
-    .proof-link:hover { border-color: var(--accent); }
-    .proof-link span { font-family: var(--mono); font-size: 11px; color: var(--accent); }
-
-    footer {
-      margin-top: 72px;
-      padding-top: 24px;
-      border-top: 1px solid var(--border);
-      display: flex;
       flex-wrap: wrap;
-      justify-content: space-between;
       gap: 12px;
-      font-size: 12px;
-      color: var(--muted);
       font-family: var(--mono);
+      font-size: 12px;
+      color: var(--ink-3);
     }
   </style>
 </head>
@@ -404,71 +684,86 @@
   <header class="topbar">
     <div class="topbar-inner">
       <a class="brand" href="#">
-        <svg width="26" height="26" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-          <rect width="32" height="32" rx="8" fill="#34D399" />
-          <circle cx="16" cy="13" r="4.5" stroke="#051610" stroke-width="2.6" />
-          <path d="M16 17.5V24M12.5 24H19.5" stroke="#051610" stroke-width="2.6" stroke-linecap="round" />
+        <svg width="24" height="24" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+          <rect width="32" height="32" rx="7" fill="#111214" />
+          <circle cx="16" cy="13" r="4.3" stroke="#6EE7B7" stroke-width="2.5" />
+          <path d="M16 17.5V24M12.5 24H19.5" stroke="#6EE7B7" stroke-width="2.5" stroke-linecap="round" />
         </svg>
         Signet
+        <span class="brand-ver">v4 · onyx-1</span>
       </a>
       <nav class="nav">
-        <a href="#quickstart">Quickstart</a>
-        <a href="#benchmark">Benchmarks</a>
-        <a href="#vault">Live Vault</a>
-        <a class="nav-cta" href="https://onyx.testnets.gno.land/r/g1ww8skjy9zvn6wg4pcky8r6pktk3jmhw8xw0u38/signet/v4/vault" target="_blank" rel="noreferrer">onyx-1 gnoweb ↗</a>
+        <a href="#library">Library</a>
+        <a href="#benchmarks">Benchmarks</a>
+        <a href="#explorer">Live State</a>
+        <a class="nav-btn" href="https://onyx.testnets.gno.land/r/g1ww8skjy9zvn6wg4pcky8r6pktk3jmhw8xw0u38/signet/v4/vault" target="_blank" rel="noreferrer">onyx-1 gnoweb ↗</a>
       </nav>
     </div>
   </header>
 
-  <main class="wrap">
+  <main class="container">
+    <!-- Hero + Hardware Enclave Workbench -->
     <section class="hero">
       <div>
-        <h1>TouchID &amp; Windows Hello, <span>verified natively</span> on Gno.land.</h1>
-        <p class="lead">
-          Pure-Gno NIST P-256 (secp256r1) &amp; Ed25519 WebAuthn Smart Accounts with 4-chunk Comb verification, scoped session keys, and 2-of-N guardian recovery.
+        <h1>Native Passkeys for Gno.land.</h1>
+        <p class="hero-copy">
+          Pure-Gno NIST P-256 (<code>secp256r1</code>) and W3C WebAuthn verification without <code>math/big</code>.
+          Verify TouchID, FaceID, and Windows Hello directly inside any Gno realm at under 5% of block gas.
         </p>
-        <div class="metrics">
-          <div class="metric">
-            <div class="metric-val" id="st-accts">1</div>
-            <div class="metric-lbl">Live Accounts</div>
+        <div class="hero-actions">
+          <a class="btn-dark" href="#library">Read Integration Docs</a>
+          <a class="btn-outline" href="#explorer">Inspect Live onyx-1 Vault</a>
+        </div>
+        <div class="stat-strip">
+          <div>
+            <div class="stat-val">479.1M</div>
+            <div class="stat-lbl">Live ES256 gas (5.37x drop)</div>
           </div>
-          <div class="metric">
-            <div class="metric-val" id="st-txs">4</div>
-            <div class="metric-lbl">Verified Transfers</div>
+          <div>
+            <div class="stat-val" id="st-accts">3</div>
+            <div class="stat-lbl">Live Passkey accounts</div>
           </div>
-          <div class="metric">
-            <div class="metric-val">5.37x</div>
-            <div class="metric-lbl">Gas Reduction</div>
+          <div>
+            <div class="stat-val" id="st-txs">4</div>
+            <div class="stat-lbl">Verified on-chain transfers</div>
           </div>
         </div>
       </div>
 
-      <!-- Interactive Hardware Enclave Playground -->
-      <div class="enclave">
-        <div class="enclave-head">
-          <div class="tabs">
-            <button type="button" class="tab active" data-tab="create">Passkey</button>
-            <button type="button" class="tab" data-tab="sign">Transfer</button>
-            <button type="button" class="tab" data-tab="batch">Batch</button>
-            <button type="button" class="tab" data-tab="session">Session Key</button>
+      <!-- Interactive Hardware Enclave Workbench -->
+      <div class="workbench">
+        <div class="wb-header">
+          <div class="seg-tabs" role="tablist">
+            <button type="button" class="seg-tab active" data-tab="create">Passkey</button>
+            <button type="button" class="seg-tab" data-tab="sign">Transfer</button>
+            <button type="button" class="seg-tab" data-tab="batch">Batch</button>
+            <button type="button" class="seg-tab" data-tab="session">Session</button>
           </div>
-          <span class="curve-tag">ES256 · P-256</span>
+          <span class="curve-chip">secp256r1 · ES256</span>
         </div>
 
-        <div class="enclave-body">
+        <div class="wb-body">
+          <div class="key-preview">
+            <div class="key-preview-left">
+              <div class="key-icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/><path d="M14 13.12c0 2.38 0 6.38-1 8.88"/><path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"/><path d="M2 12a10 10 0 0 1 18-6"/><path d="M2 16h.01"/><path d="M21.8 16c.2-2 .131-5.354 0-6"/><path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2"/><path d="M8.65 22c.21-.66.45-1.32.57-2"/><path d="M9 6.8a6 6 0 0 1 9 5.2v2"/></svg>
+              </div>
+              <div style="min-width:0">
+                <div class="key-meta-title" id="kp-title">Hardware Enclave Ready</div>
+                <div class="key-meta-sub" id="kp-sub">No P-256 credential created in this session</div>
+              </div>
+            </div>
+            <div class="key-status" id="kp-status">IDLE</div>
+          </div>
+
           <div class="pane active" id="pane-create">
             <div class="field">
-              <label for="acct-id">Account Handle</label>
+              <label for="acct-id">Smart Account Handle</label>
               <input id="acct-id" value="judge_enclave" />
             </div>
-            <button type="button" class="btn-primary" id="btn-create">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/><path d="M14 13.12c0 2.38 0 6.38-1 8.88"/><path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"/><path d="M2 12a10 10 0 0 1 18-6"/><path d="M2 16h.01"/><path d="M21.8 16c.2-2 .131-5.354 0-6"/><path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2"/><path d="M8.65 22c.21-.66.45-1.32.57-2"/><path d="M9 6.8a6 6 0 0 1 9 5.2v2"/></svg>
-              Generate Hardware Passkey
-            </button>
-            <button type="button" class="btn-primary" id="btn-broadcast-create" style="display:none;background:#1A2220;color:var(--accent);border:1px solid var(--accent-soft);">
-              Register Account Live on onyx-1 (via Adena)
-            </button>
-            <div class="console" id="create-out">Invokes navigator.credentials.create() with COSE alg -7 (NIST P-256), extracts the 65-byte uncompressed public key, and prepares a live onyx-1 CreateAccount tx.</div>
+            <button type="button" class="btn-submit" id="btn-create">Create Hardware Passkey</button>
+            <button type="button" class="btn-broadcast" id="btn-broadcast-create">Broadcast CreateAccount to onyx-1 (Adena)</button>
+            <div class="receipt" id="create-out">Creates a hardware NIST P-256 credential via navigator.credentials.create() and validates its 91-byte SPKI OID header.</div>
           </div>
 
           <div class="pane" id="pane-sign">
@@ -482,13 +777,9 @@
                 <input id="amt-ugnot" value="250000" />
               </div>
             </div>
-            <button type="button" class="btn-primary" id="btn-sign">
-              Sign Transfer Assertion (Live Nonce)
-            </button>
-            <button type="button" class="btn-primary" id="btn-broadcast-transfer" style="display:none;background:#1A2220;color:var(--accent);border:1px solid var(--accent-soft);">
-              Broadcast ExecuteTransfer Live to onyx-1 (via Adena)
-            </button>
-            <div class="console" id="sign-out">Fetches live domainPrefix and account nonce from onyx-1, signs a domain-separated SHA-256 challenge via TouchID / Windows Hello, and broadcasts to onyx-1.</div>
+            <button type="button" class="btn-submit" id="btn-sign">Sign Transfer with Passkey</button>
+            <button type="button" class="btn-broadcast" id="btn-broadcast-transfer">Broadcast ExecuteTransfer to onyx-1 (Adena)</button>
+            <div class="receipt" id="sign-out">Fetches live domainPrefix and nonce from onyx-1, then signs a SHA-256 transfer challenge via TouchID / Windows Hello.</div>
           </div>
 
           <div class="pane" id="pane-batch">
@@ -500,13 +791,9 @@
               <label for="batch-amts">Amounts in ugnot (comma-separated)</label>
               <input id="batch-amts" value="100000,150000" />
             </div>
-            <button type="button" class="btn-primary" id="btn-sign-batch">
-              Sign Atomic Batch Transfer (1 Tap)
-            </button>
-            <button type="button" class="btn-primary" id="btn-broadcast-batch" style="display:none;background:#1A2220;color:var(--accent);border:1px solid var(--accent-soft);">
-              Broadcast ExecuteBatchTransfer to onyx-1 (via Adena)
-            </button>
-            <div class="console" id="batch-out">Pay up to 10 recipients atomically in a single hardware P-256 verification.</div>
+            <button type="button" class="btn-submit" id="btn-sign-batch">Sign Atomic Batch (1 Tap)</button>
+            <button type="button" class="btn-broadcast" id="btn-broadcast-batch">Broadcast ExecuteBatchTransfer to onyx-1 (Adena)</button>
+            <div class="receipt" id="batch-out">Atomically pays up to 10 recipients in a single on-chain P-256 verification.</div>
           </div>
 
           <div class="pane" id="pane-session">
@@ -516,114 +803,125 @@
                 <input id="sess-id" value="agent1" />
               </div>
               <div class="field">
-                <label for="sess-cap">Total Allowance (ugnot)</label>
+                <label for="sess-cap">Allowance (ugnot)</label>
                 <input id="sess-cap" value="500000" />
               </div>
             </div>
-            <button type="button" class="btn-primary" id="btn-sign-session">
-              Generate Ed25519 Key &amp; Authorize with Passkey
-            </button>
-            <button type="button" class="btn-primary" id="btn-broadcast-session" style="display:none;background:#1A2220;color:var(--accent);border:1px solid var(--accent-soft);">
-              Broadcast AddSessionKey to onyx-1 (via Adena)
-            </button>
-            <div class="console" id="session-out">Creates a scoped Ed25519 session key (cap + block expiry) authorized by your hardware P-256 Passkey.</div>
+            <button type="button" class="btn-submit" id="btn-sign-session">Generate Ed25519 Key &amp; Authorize</button>
+            <button type="button" class="btn-broadcast" id="btn-broadcast-session">Broadcast AddSessionKey to onyx-1 (Adena)</button>
+            <div class="receipt" id="session-out">Generates a real WebCrypto Ed25519 keypair and authorizes a capped session key with your hardware Passkey.</div>
           </div>
+        </div>
+
+        <div class="pipeline">
+          <div class="pipe-step" id="ps-1"><strong>1. Enclave</strong>P-256 SPKI</div>
+          <div class="pipe-step" id="ps-2"><strong>2. Challenge</strong>Domain SHA-256</div>
+          <div class="pipe-step" id="ps-3"><strong>3. Assertion</strong>DER + AuthData</div>
+          <div class="pipe-step" id="ps-4"><strong>4. onyx-1</strong>4-Chunk Comb</div>
         </div>
       </div>
     </section>
 
-    <!-- Developer Library Quickstart -->
-    <section class="section" id="quickstart">
+    <!-- Library & Integration Docs -->
+    <section class="section" id="library">
       <div class="section-head">
-        <h2>Drop-In Gno.land Library</h2>
-        <span>Zero math/big · Pure Gno p/ packages + JS/TS SDK + CLI + MCP</span>
+        <h2>Pure-Gno Library &amp; SDK</h2>
+        <p>Import directly on onyx-1 · zero external dependencies</p>
       </div>
-      <div class="enclave">
-        <div class="enclave-head">
-          <div class="tabs" id="code-tabs">
-            <button type="button" class="tab code-tab active" data-code="gno">Gno Realm</button>
-            <button type="button" class="tab code-tab" data-code="sdk">@signet/sdk</button>
-            <button type="button" class="tab code-tab" data-code="cli">@signet/cli</button>
-            <button type="button" class="tab code-tab" data-code="mcp">@signet/mcp</button>
-          </div>
-          <button type="button" id="btn-copy-code" style="background:transparent;border:1px solid var(--border-strong);color:var(--text);font-family:var(--mono);font-size:11px;padding:5px 10px;border-radius:6px;cursor:pointer;">Copy snippet</button>
+      <div class="lib-grid">
+        <div class="mod-list">
+          <a class="mod-item" href="https://onyx.testnets.gno.land/p/g1ww8skjy9zvn6wg4pcky8r6pktk3jmhw8xw0u38/signet/v3/p256" target="_blank" rel="noreferrer">
+            <div>
+              <div class="mod-name">p/signet/v3/p256</div>
+              <div class="mod-desc">Pure-Gno secp256r1, modexp quarter-square, 4-chunk Comb, compressed SEC1</div>
+            </div>
+            <span class="mod-block">Block 1661040 ↗</span>
+          </a>
+          <a class="mod-item" href="https://onyx.testnets.gno.land/p/g1ww8skjy9zvn6wg4pcky8r6pktk3jmhw8xw0u38/signet/v3/webauthn" target="_blank" rel="noreferrer">
+            <div>
+              <div class="mod-name">p/signet/v3/webauthn</div>
+              <div class="mod-desc">Fail-closed W3C FIDO2 verifier (ES256 &amp; EdDSA, strict JSON, crossOrigin guard)</div>
+            </div>
+            <span class="mod-block">Block 1661041 ↗</span>
+          </a>
+          <a class="mod-item" href="https://onyx.testnets.gno.land/r/g1ww8skjy9zvn6wg4pcky8r6pktk3jmhw8xw0u38/signet/v4/vault" target="_blank" rel="noreferrer">
+            <div>
+              <div class="mod-name">r/signet/v4/vault</div>
+              <div class="mod-desc">Smart Accounts, atomic batching, capped sessions, timelocked 2-of-N recovery</div>
+            </div>
+            <span class="mod-block">Block 1661163 ↗</span>
+          </a>
+          <a class="mod-item" href="https://onyx.testnets.gno.land/r/g1ww8skjy9zvn6wg4pcky8r6pktk3jmhw8xw0u38/signet/v4/vault:carol" target="_blank" rel="noreferrer">
+            <div>
+              <div class="mod-name">Live 2-of-2 Recovery Proof</div>
+              <div class="mod-desc">Multi-wallet guardian quorum + 20-block timelock + ExecuteRecovery on onyx-1</div>
+            </div>
+            <span class="mod-block">Block 1661234 ↗</span>
+          </a>
         </div>
-        <div class="enclave-body">
-          <pre class="console" id="quickstart-code" style="margin:0;min-height:170px;color:#E6EDF3;font-size:12.5px;line-height:1.65;"></pre>
+
+        <div class="code-frame">
+          <div class="code-head">
+            <div class="code-tabs">
+              <button type="button" class="code-tab active" data-code="gno">Gno Realm</button>
+              <button type="button" class="code-tab" data-code="sdk">@signet/sdk</button>
+              <button type="button" class="code-tab" data-code="cli">@signet/cli</button>
+              <button type="button" class="code-tab" data-code="mcp">@signet/mcp</button>
+            </div>
+            <button type="button" class="copy-btn" id="btn-copy-code">Copy</button>
+          </div>
+          <pre class="code-body" id="quickstart-code"></pre>
         </div>
       </div>
     </section>
 
-    <!-- Gas Optimization Benchmarks -->
-    <section class="section" id="benchmark">
+    <!-- GnoVM Gas Benchmarks -->
+    <section class="section" id="benchmarks">
       <div class="section-head">
-        <h2>GnoVM P-256 Gas Optimization</h2>
-        <span>onyx-1 block limit: 10,000,000,000 gas</span>
+        <h2>GnoVM Gas Engineering</h2>
+        <p>onyx-1 block gas limit: 10,000,000,000</p>
       </div>
-      <div class="bench-list">
+      <div class="bench-card">
         <div class="bench-row">
-          <div class="bench-top">
-            <span>1. Baseline Pure-Gno CIOS Montgomery</span>
-            <span class="bench-val">2,572,569,237 gas (1.0x)</span>
-          </div>
-          <div class="bar-track"><div class="bar-fill" style="width: 100%"></div></div>
+          <div class="bench-name">1. Baseline CIOS Montgomery</div>
+          <div class="bench-track"><div class="bench-fill" style="width:100%"></div></div>
+          <div class="bench-val">2,572,569,237 gas · 1.00x</div>
         </div>
         <div class="bench-row">
-          <div class="bench-top">
-            <span>2. Native crypto/modexp Quarter-Square + 10-sq Doubling</span>
-            <span class="bench-val">1,331,359,339 gas (1.9x)</span>
-          </div>
-          <div class="bar-track"><div class="bar-fill" style="width: 52%"></div></div>
+          <div class="bench-name">2. modexp Quarter-Square + 10-sq Doubling</div>
+          <div class="bench-track"><div class="bench-fill" style="width:52%"></div></div>
+          <div class="bench-val">1,331,359,339 gas · 1.93x</div>
         </div>
         <div class="bench-row">
-          <div class="bench-top">
-            <span>3. Zero-Call Inline Field Ops + Stack Buffers</span>
-            <span class="bench-val">961,010,869 gas (2.7x)</span>
-          </div>
-          <div class="bar-track"><div class="bar-fill" style="width: 37%"></div></div>
+          <div class="bench-name">3. Zero-Call Inline Field Ops + Stack Buffers</div>
+          <div class="bench-track"><div class="bench-fill" style="width:37%"></div></div>
+          <div class="bench-val">961,010,869 gas · 2.68x</div>
         </div>
         <div class="bench-row best">
-          <div class="bench-top">
-            <span>4. 4-Chunk Comb Precomputation (64 Doublings · Live onyx-1 v4 Tx)</span>
-            <span class="bench-val">479,092,835 gas (5.37x faster · ~4.8% block)</span>
-          </div>
-          <div class="bar-track"><div class="bar-fill" style="width: 19%"></div></div>
+          <div class="bench-name">4. 4-Chunk Comb (64 Doublings · Live onyx-1)</div>
+          <div class="bench-track"><div class="bench-fill" style="width:18.6%"></div></div>
+          <div class="bench-val">479,092,835 gas · 5.37x</div>
         </div>
       </div>
     </section>
 
-    <!-- Live onyx-1 Vault State -->
-    <section class="section" id="vault">
+    <!-- Live onyx-1 State Explorer -->
+    <section class="section" id="explorer">
       <div class="section-head">
-        <h2>Live onyx-1 Smart Accounts</h2>
-        <span id="rpc-status">Querying rpc.latest.testnets.gno.land...</span>
+        <h2>Live onyx-1 Vault Explorer</h2>
+        <p id="rpc-status">Syncing rpc.latest.testnets.gno.land...</p>
       </div>
-      <div class="vault-grid">
-        <div class="card" id="live-accounts">Loading live Passkey accounts...</div>
-        <div class="card" style="display:grid;gap:10px;align-content:start;">
-          <div style="font-family:var(--display);font-size:18px;font-weight:700;margin-bottom:4px;">Verified On-Chain Modules</div>
-          <a class="proof-link" href="https://onyx.testnets.gno.land/p/g1ww8skjy9zvn6wg4pcky8r6pktk3jmhw8xw0u38/signet/v3/p256" target="_blank" rel="noreferrer">
-            <strong>p/signet/v3/p256</strong>
-            <span>Block 1661040 ↗</span>
-          </a>
-          <a class="proof-link" href="https://onyx.testnets.gno.land/p/g1ww8skjy9zvn6wg4pcky8r6pktk3jmhw8xw0u38/signet/v3/webauthn" target="_blank" rel="noreferrer">
-            <strong>p/signet/v3/webauthn</strong>
-            <span>Block 1661041 ↗</span>
-          </a>
-          <a class="proof-link" href="https://onyx.testnets.gno.land/r/g1ww8skjy9zvn6wg4pcky8r6pktk3jmhw8xw0u38/signet/v4/vault" target="_blank" rel="noreferrer">
-            <strong>r/signet/v4/vault</strong>
-            <span>Block 1661163 ↗</span>
-          </a>
-          <a class="proof-link" href="https://onyx.testnets.gno.land/r/g1ww8skjy9zvn6wg4pcky8r6pktk3jmhw8xw0u38/signet/v4/vault:alice" target="_blank" rel="noreferrer">
-            <strong>Live ES256 Proofs (13 Txs)</strong>
-            <span>onyx-1 live ↗</span>
-          </a>
+      <div class="inspector">
+        <div class="insp-bar">
+          <div class="acct-pills" id="acct-pills"></div>
+          <div class="insp-status" id="insp-chain">gno.land/r/.../signet/v4/vault</div>
         </div>
+        <div class="insp-body" id="insp-body">Loading live Passkey accounts from onyx-1...</div>
       </div>
     </section>
 
     <footer>
-      <span>Signet v4 · Pure-Gno secp256r1 &amp; WebAuthn Protocol</span>
+      <span>Signet · Pure-Gno secp256r1 &amp; WebAuthn Protocol</span>
       <span>gno.land/r/g1ww8skjy9zvn6wg4pcky8r6pktk3jmhw8xw0u38/signet/v4/vault</span>
     </footer>
   </main>
@@ -632,6 +930,7 @@
     const RPC = "https://rpc.latest.testnets.gno.land";
     const VAULT = "gno.land/r/g1ww8skjy9zvn6wg4pcky8r6pktk3jmhw8xw0u38/signet/v4/vault";
     const P256_SPKI_PREFIX_HEX = "3059301306072a8648ce3d020106082a8648ce3d03010703420004";
+
     let createdCredId = null;
     let createdPubHex = null;
     let lastAssertionPayload = null;
@@ -639,10 +938,13 @@
     let lastSessionPayload = null;
     let activeSessionKeyPair = null;
     let liveDomainPrefix = `signet:v4:onyx-1:${VAULT}:`;
+    let liveAccounts = [];
+    let selectedAccountId = "alice";
 
     const utf8Decoder = new TextDecoder();
     const toHex = (buf) => Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
     const strToHex = (s) => toHex(new TextEncoder().encode(s));
+
     function base64ToUtf8(b64) {
       if (!b64) return "";
       const bin = atob(b64);
@@ -658,10 +960,16 @@
       return node;
     }
 
-    // Tab switcher
-    document.querySelectorAll(".tab").forEach((btn) => {
+    function markPipeline(upto) {
+      for (let i = 1; i <= 4; i++) {
+        document.getElementById("ps-" + i).classList.toggle("done", i <= upto);
+      }
+    }
+
+    // Workbench tabs
+    document.querySelectorAll(".seg-tab").forEach((btn) => {
       btn.addEventListener("click", () => {
-        document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".seg-tab").forEach(b => b.classList.remove("active"));
         document.querySelectorAll(".pane").forEach(p => p.classList.remove("active"));
         btn.classList.add("active");
         document.getElementById("pane-" + btn.dataset.tab).classList.add("active");
@@ -683,6 +991,57 @@
       return m ? JSON.parse(m[1]) : decoded;
     }
 
+    function renderSelectedAccount() {
+      const body = document.getElementById("insp-body");
+      const pills = document.getElementById("acct-pills");
+      pills.replaceChildren();
+      liveAccounts.forEach((a) => {
+        const btn = el("button", "acct-pill" + (a.id === selectedAccountId ? " active" : ""), a.id);
+        btn.type = "button";
+        btn.addEventListener("click", () => {
+          selectedAccountId = a.id;
+          renderSelectedAccount();
+        });
+        pills.appendChild(btn);
+      });
+
+      const a = liveAccounts.find(x => x.id === selectedAccountId) || liveAccounts[0];
+      body.replaceChildren();
+      if (!a) {
+        body.textContent = "No accounts registered yet.";
+        return;
+      }
+
+      const stats = el("div", "insp-stats");
+      const items = [
+        ["Balance", `${a.balanceUgnot / 1e6} GNOT`],
+        ["Curve", a.alg === -7 ? "ES256 (P-256)" : "EdDSA (Ed25519)"],
+        ["Nonce", a.nonce],
+        ["SignCount", a.lastSignCount],
+        ["Guardians / Sessions", `${a.guardianCount} / ${a.sessionCount}`],
+      ];
+      items.forEach(([k, v]) => {
+        const cell = el("div");
+        cell.appendChild(el("div", "insp-k", k));
+        cell.appendChild(el("div", "insp-v", v));
+        stats.appendChild(cell);
+      });
+      body.appendChild(stats);
+
+      body.appendChild(el("div", "insp-pub", `Public Key: ${a.pubKeyHex}`));
+
+      const ledger = el("div", "ledger");
+      (a.audit || []).slice(0, 8).forEach((e) => {
+        const row = el("div", "ledger-row");
+        row.appendChild(el("div", "ledger-action", e.action));
+        row.appendChild(el("div", "ledger-detail", e.detail));
+        row.appendChild(el("div", "ledger-signer", e.signer));
+        row.appendChild(el("div", "ledger-height", `#${e.height}`));
+        ledger.appendChild(row);
+      });
+      body.appendChild(ledger);
+    }
+
     async function loadLive() {
       try {
         const [statsRaw, acctsRaw, domRaw] = await Promise.all([
@@ -691,69 +1050,32 @@
           qeval("GetDomainPrefix()")
         ]);
         const stats = JSON.parse(statsRaw);
-        const accts = JSON.parse(acctsRaw);
-        if (domRaw && domRaw.startsWith("signet:v4:")) {
-          liveDomainPrefix = domRaw;
-        }
+        liveAccounts = JSON.parse(acctsRaw);
+        if (domRaw && domRaw.startsWith("signet:v4:")) liveDomainPrefix = domRaw;
         document.getElementById("st-accts").textContent = stats.accounts;
         document.getElementById("st-txs").textContent = stats.transactions;
-        document.getElementById("rpc-status").textContent = "Live on onyx-1 · synced";
-
-        const container = document.getElementById("live-accounts");
-        container.replaceChildren();
-        accts.forEach((a, idx) => {
-          const wrap = el("div");
-          if (idx > 0) {
-            wrap.style.marginTop = "20px";
-            wrap.style.paddingTop = "18px";
-            wrap.style.borderTop = "1px solid var(--border)";
-          }
-          const head = el("div", "acct-head");
-          head.appendChild(el("div", "acct-name", a.id));
-          head.appendChild(el("div", "acct-alg", a.algName));
-          wrap.appendChild(head);
-
-          const kvGrid = el("div", "kv-grid");
-          const kvs = [
-            ["Balance", `${a.balanceUgnot / 1e6} GNOT`],
-            ["Nonce", a.nonce],
-            ["SignCount", a.lastSignCount]
-          ];
-          kvs.forEach(([k, v]) => {
-            const tile = el("div", "kv");
-            tile.appendChild(el("div", "k", k));
-            tile.appendChild(el("div", "v", v));
-            kvGrid.appendChild(tile);
-          });
-          wrap.appendChild(kvGrid);
-
-          wrap.appendChild(el("div", "pubkey-box", `PubKey (${a.alg === -7 ? "P-256" : "Ed25519"}): ${a.pubKeyHex}`));
-
-          const auditList = el("div", "audit-list");
-          (a.audit || []).slice(0, 6).forEach((e) => {
-            const row = el("div", "audit-row");
-            const left = el("div");
-            left.appendChild(el("code", "", e.action));
-            left.appendChild(document.createTextNode(` · ${e.detail}`));
-            const right = el("span", "", `#${e.height}`);
-            right.style.fontFamily = "var(--mono)";
-            right.style.color = "var(--muted)";
-            row.appendChild(left);
-            row.appendChild(right);
-            auditList.appendChild(row);
-          });
-          wrap.appendChild(auditList);
-          container.appendChild(wrap);
-        });
+        document.getElementById("rpc-status").textContent = `Synced live · ${stats.accounts} accounts · ${stats.totalVolumeUgnot / 1e6} GNOT volume`;
+        if (!liveAccounts.some(a => a.id === selectedAccountId) && liveAccounts[0]) {
+          selectedAccountId = liveAccounts[0].id;
+        }
+        renderSelectedAccount();
       } catch (err) {
         document.getElementById("rpc-status").textContent = "RPC error";
-        document.getElementById("live-accounts").textContent = err.message;
+        document.getElementById("insp-body").textContent = err.message;
       }
+    }
+
+    async function fetchLiveNonce(id) {
+      try {
+        const acctObj = JSON.parse(await qeval(`GetAccountJSON(${JSON.stringify(id)})`));
+        if (acctObj && typeof acctObj.nonce === "number") return acctObj.nonce;
+      } catch {}
+      return 0;
     }
 
     async function adenaCall(func, args, send = "", gasWanted = 900000000) {
       if (!window.adena) {
-        throw new Error("Adena Wallet extension not detected. Install Adena or use the printed gnokey relayer command.");
+        throw new Error("Adena Wallet not detected. Install Adena or use the gnokey relayer command shown below.");
       }
       await window.adena.AddEstablish("Signet");
       const acc = await window.adena.GetAccount();
@@ -768,9 +1090,7 @@
         gasWanted,
         memo: "Signet v4 WebAuthn"
       });
-      if (res?.status !== "success") {
-        throw new Error(res?.message || "Transaction rejected or failed");
-      }
+      if (res?.status !== "success") throw new Error(res?.message || "Transaction rejected");
       return res?.data?.hash || "submitted";
     }
 
@@ -779,12 +1099,11 @@
       const bBtn = document.getElementById("btn-broadcast-create");
       try {
         const id = (document.getElementById("acct-id").value.trim() || "judge_enclave").toLowerCase();
-        const challenge = crypto.getRandomValues(new Uint8Array(32));
         const cred = await navigator.credentials.create({
           publicKey: {
             rp: { name: "Signet Gno.land", id: location.hostname },
             user: { id: new TextEncoder().encode(id), name: id, displayName: id },
-            challenge,
+            challenge: crypto.getRandomValues(new Uint8Array(32)),
             pubKeyCredParams: [{ type: "public-key", alg: -7 }],
             authenticatorSelection: { userVerification: "required" },
             timeout: 60000
@@ -793,18 +1112,16 @@
         createdCredId = cred.rawId;
         const spkiBytes = new Uint8Array(cred.response.getPublicKey());
         if (spkiBytes.length !== 91 || toHex(spkiBytes.slice(0, 27)) !== P256_SPKI_PREFIX_HEX) {
-          throw new Error("Unexpected SPKI DER header (expected 91-byte NIST P-256 prime256v1 key)");
+          throw new Error("Unexpected SPKI DER header (expected 91-byte NIST P-256 key)");
         }
         createdPubHex = toHex(spkiBytes.slice(26));
+        document.getElementById("kp-title").textContent = `${id} · P-256 Active`;
+        document.getElementById("kp-sub").textContent = createdPubHex;
+        document.getElementById("kp-status").textContent = "VERIFIED";
+        markPipeline(1);
         bBtn.style.display = "inline-flex";
         const gnokeyCmd = `gnokey maketx call -pkgpath ${VAULT} -func CreateAccount -args=${id} -args=${location.hostname} -args=${location.origin} -args=-7 -args=${createdPubHex} -args=true -send 500000ugnot -gas-fee 1000000ugnot -gas-wanted 900000000 -broadcast -chainid onyx-1 -remote ${RPC} <key>`;
-        out.textContent =
-          `✓ Hardware P-256 Key Generated\n` +
-          `Handle : ${id}\n` +
-          `RP ID  : ${location.hostname}\n` +
-          `Origin : ${location.origin}\n` +
-          `PubKey : ${createdPubHex}\n\n` +
-          `Relayer CLI fallback:\n${gnokeyCmd}`;
+        out.textContent = `P-256 Key Extracted (SPKI OID verified)\nPubKey : ${createdPubHex}\n\nRelayer CLI:\n${gnokeyCmd}`;
       } catch (err) {
         out.textContent = "WebAuthn: " + err.message;
       }
@@ -814,9 +1131,9 @@
       const out = document.getElementById("create-out");
       try {
         const id = (document.getElementById("acct-id").value.trim() || "judge_enclave").toLowerCase();
-        out.textContent = "Requesting Adena signature for CreateAccount (0.5 GNOT initial deposit)...";
-        const hash = await adenaCall("CreateAccount", [id, location.hostname, location.origin, "-7", createdPubHex, "true"], "500000ugnot", 900000000);
-        out.textContent = `✓ Registered Live on onyx-1!\nAccount: ${id}\nTxHash : ${hash}`;
+        const hash = await adenaCall("CreateAccount", [id, location.hostname, location.origin, "-7", createdPubHex, "true"], "500000ugnot");
+        markPipeline(4);
+        out.textContent = `Registered Live on onyx-1\nAccount: ${id}\nTxHash : ${hash}`;
         await loadLive();
       } catch (err) {
         out.textContent = "Broadcast: " + err.message;
@@ -826,24 +1143,15 @@
     document.getElementById("btn-sign").addEventListener("click", async () => {
       const out = document.getElementById("sign-out");
       const bBtn = document.getElementById("btn-broadcast-transfer");
-      if (!createdCredId) {
-        out.textContent = "Generate a hardware Passkey in the first tab first.";
-        return;
-      }
+      if (!createdCredId) { out.textContent = "Create a hardware Passkey in the first tab first."; return; }
       try {
         const id = (document.getElementById("acct-id").value.trim() || "judge_enclave").toLowerCase();
         const to = document.getElementById("to-addr").value.trim();
         const amt = document.getElementById("amt-ugnot").value.trim();
-
-        let nonce = 0;
-        try {
-          const acctRaw = await qeval(`GetAccountJSON(${JSON.stringify(id)})`);
-          const acctObj = JSON.parse(acctRaw);
-          if (acctObj && typeof acctObj.nonce === "number") nonce = acctObj.nonce;
-        } catch {}
-
+        const nonce = await fetchLiveNonce(id);
         const msg = `${liveDomainPrefix}transfer:${id}:${nonce}:${to}:${amt}:web-demo`;
         const chBuf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(msg));
+        markPipeline(2);
         const assertion = await navigator.credentials.get({
           publicKey: {
             challenge: chBuf,
@@ -854,19 +1162,12 @@
           }
         });
         const adHex = toHex(assertion.response.authenticatorData);
-        const cdStr = new TextDecoder().decode(assertion.response.clientDataJSON);
+        const cdStr = utf8Decoder.decode(assertion.response.clientDataJSON);
         const sigHex = toHex(assertion.response.signature);
         lastAssertionPayload = { id, to, amt, memo: "web-demo", adHex, cdStr, sigHex };
+        markPipeline(3);
         bBtn.style.display = "inline-flex";
-
-        const gnokeyCmd = `gnokey maketx call -pkgpath ${VAULT} -func ExecuteTransfer -args=${id} -args=${to} -args=${amt} -args=web-demo -args=${adHex} -args='${cdStr}' -args=${sigHex} -gas-fee 1000000ugnot -gas-wanted 900000000 -broadcast -chainid onyx-1 -remote ${RPC} <key>`;
-        out.textContent =
-          `✓ Hardware ES256 Assertion Signed (Live Nonce: ${nonce})\n` +
-          `Domain    : ${liveDomainPrefix}\n` +
-          `Challenge : ${toHex(chBuf)}\n` +
-          `AuthData  : ${adHex}\n` +
-          `DER Sig   : ${sigHex}\n\n` +
-          `Relayer CLI fallback:\n${gnokeyCmd}`;
+        out.textContent = `Signed ES256 Assertion (Live Nonce: ${nonce})\nChallenge: ${toHex(chBuf)}\nDER Sig  : ${sigHex}`;
       } catch (err) {
         out.textContent = "Signing error: " + err.message;
       }
@@ -877,31 +1178,19 @@
       if (!lastAssertionPayload) return;
       try {
         const p = lastAssertionPayload;
-        out.textContent = "Broadcasting hardware ES256 assertion to onyx-1...";
-        const hash = await adenaCall("ExecuteTransfer", [p.id, p.to, p.amt, p.memo, p.adHex, p.cdStr, p.sigHex], "", 900000000);
-        out.textContent = `✓ Passkey Transfer Executed Live on onyx-1!\nAccount: ${p.id}\nAmount : ${p.amt} ugnot\nTxHash : ${hash}`;
+        const hash = await adenaCall("ExecuteTransfer", [p.id, p.to, p.amt, p.memo, p.adHex, p.cdStr, p.sigHex]);
+        markPipeline(4);
+        out.textContent = `Executed Live on onyx-1\nTxHash: ${hash}`;
         await loadLive();
       } catch (err) {
         out.textContent = "Broadcast: " + err.message;
       }
     });
 
-    async function fetchLiveNonce(id) {
-      try {
-        const acctRaw = await qeval(`GetAccountJSON(${JSON.stringify(id)})`);
-        const acctObj = JSON.parse(acctRaw);
-        if (acctObj && typeof acctObj.nonce === "number") return acctObj.nonce;
-      } catch {}
-      return 0;
-    }
-
     document.getElementById("btn-sign-batch").addEventListener("click", async () => {
       const out = document.getElementById("batch-out");
       const bBtn = document.getElementById("btn-broadcast-batch");
-      if (!createdCredId) {
-        out.textContent = "Generate a hardware Passkey in the first tab first.";
-        return;
-      }
+      if (!createdCredId) { out.textContent = "Create a hardware Passkey in the first tab first."; return; }
       try {
         const id = (document.getElementById("acct-id").value.trim() || "judge_enclave").toLowerCase();
         const recips = document.getElementById("batch-recips").value.split(",").map(s => s.trim()).filter(Boolean).join(",");
@@ -909,6 +1198,7 @@
         const nonce = await fetchLiveNonce(id);
         const msg = `${liveDomainPrefix}batch_transfer:${id}:${nonce}:${recips}:${amts}:web-batch`;
         const chBuf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(msg));
+        markPipeline(2);
         const assertion = await navigator.credentials.get({
           publicKey: {
             challenge: chBuf,
@@ -922,12 +1212,9 @@
         const cdStr = utf8Decoder.decode(assertion.response.clientDataJSON);
         const sigHex = toHex(assertion.response.signature);
         lastBatchPayload = { id, recips, amts, memo: "web-batch", adHex, cdStr, sigHex };
+        markPipeline(3);
         bBtn.style.display = "inline-flex";
-        out.textContent =
-          `✓ Atomic Batch Assertion Signed (Nonce: ${nonce})\n` +
-          `Recipients: ${recips}\n` +
-          `Amounts   : ${amts}\n` +
-          `DER Sig   : ${sigHex}`;
+        out.textContent = `Atomic Batch Signed (Nonce: ${nonce})\nRecipients: ${recips}\nDER Sig   : ${sigHex}`;
       } catch (err) {
         out.textContent = "Batch sign error: " + err.message;
       }
@@ -938,9 +1225,9 @@
       if (!lastBatchPayload) return;
       try {
         const p = lastBatchPayload;
-        out.textContent = "Broadcasting ExecuteBatchTransfer to onyx-1...";
-        const hash = await adenaCall("ExecuteBatchTransfer", [p.id, p.recips, p.amts, p.memo, p.adHex, p.cdStr, p.sigHex], "", 900000000);
-        out.textContent = `✓ Atomic Batch Transfer Executed Live on onyx-1!\nTxHash: ${hash}`;
+        const hash = await adenaCall("ExecuteBatchTransfer", [p.id, p.recips, p.amts, p.memo, p.adHex, p.cdStr, p.sigHex]);
+        markPipeline(4);
+        out.textContent = `Batch Executed Live on onyx-1\nTxHash: ${hash}`;
         await loadLive();
       } catch (err) {
         out.textContent = "Broadcast: " + err.message;
@@ -950,10 +1237,7 @@
     document.getElementById("btn-sign-session").addEventListener("click", async () => {
       const out = document.getElementById("session-out");
       const bBtn = document.getElementById("btn-broadcast-session");
-      if (!createdCredId) {
-        out.textContent = "Generate a hardware Passkey in the first tab first.";
-        return;
-      }
+      if (!createdCredId) { out.textContent = "Create a hardware Passkey in the first tab first."; return; }
       try {
         const id = (document.getElementById("acct-id").value.trim() || "judge_enclave").toLowerCase();
         const keyId = (document.getElementById("sess-id").value.trim() || "agent1").toLowerCase();
@@ -961,14 +1245,13 @@
         const allowance = String(allowanceNum);
         const maxPerTx = String(Math.max(1, Math.floor(allowanceNum / 2)));
         const expiry = "99999999";
-        // Generate a real cryptographic Ed25519 keypair via WebCrypto and keep the privateKey for session signing
         const kp = await crypto.subtle.generateKey({ name: "Ed25519" }, true, ["sign", "verify"]);
         activeSessionKeyPair = kp;
-        const rawPub = new Uint8Array(await crypto.subtle.exportKey("raw", kp.publicKey));
-        const edPubHex = toHex(rawPub);
+        const edPubHex = toHex(new Uint8Array(await crypto.subtle.exportKey("raw", kp.publicKey)));
         const nonce = await fetchLiveNonce(id);
         const msg = `${liveDomainPrefix}add_session:${id}:${nonce}:${keyId}:${edPubHex}:${maxPerTx}:${allowance}:${expiry}`;
         const chBuf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(msg));
+        markPipeline(2);
         const assertion = await navigator.credentials.get({
           publicKey: {
             challenge: chBuf,
@@ -982,12 +1265,9 @@
         const cdStr = utf8Decoder.decode(assertion.response.clientDataJSON);
         const sigHex = toHex(assertion.response.signature);
         lastSessionPayload = { id, keyId, edPubHex, maxPerTx, allowance, expiry, adHex, cdStr, sigHex };
+        markPipeline(3);
         bBtn.style.display = "inline-flex";
-        out.textContent =
-          `✓ Scoped Session Key Authorized by Passkey (Nonce: ${nonce})\n` +
-          `Key ID   : ${keyId}\n` +
-          `Ed25519  : ${edPubHex}\n` +
-          `MaxPerTx : ${maxPerTx} ugnot · Allowance: ${allowance} ugnot`;
+        out.textContent = `Session Key Authorized (Nonce: ${nonce})\nKey ID : ${keyId}\nEd25519: ${edPubHex}\nCaps   : ${maxPerTx} / ${allowance} ugnot`;
       } catch (err) {
         out.textContent = "Session sign error: " + err.message;
       }
@@ -998,49 +1278,52 @@
       if (!lastSessionPayload) return;
       try {
         const p = lastSessionPayload;
-        out.textContent = "Broadcasting AddSessionKey to onyx-1...";
-        const hash = await adenaCall("AddSessionKey", [p.id, p.keyId, p.edPubHex, p.maxPerTx, p.allowance, p.expiry, p.adHex, p.cdStr, p.sigHex], "", 900000000);
-        out.textContent = `✓ Session Key Added Live on onyx-1!\nKey ID: ${p.keyId}\nTxHash: ${hash}`;
+        const hash = await adenaCall("AddSessionKey", [p.id, p.keyId, p.edPubHex, p.maxPerTx, p.allowance, p.expiry, p.adHex, p.cdStr, p.sigHex]);
+        markPipeline(4);
+        out.textContent = `Session Key Added Live on onyx-1\nTxHash: ${hash}`;
         await loadLive();
       } catch (err) {
         out.textContent = "Broadcast: " + err.message;
       }
     });
 
-    // Developer Quickstart Code Tabs
+    // Quickstart code switcher
     const SNIPPETS = {
       gno: `import (
     "gno.land/p/g1ww8skjy9zvn6wg4pcky8r6pktk3jmhw8xw0u38/signet/v3/p256"
     "gno.land/p/g1ww8skjy9zvn6wg4pcky8r6pktk3jmhw8xw0u38/signet/v3/webauthn"
 )
 
-// 1. Parse compressed (33B) or uncompressed (65B) NIST P-256 key & build 4-chunk CombTable
+// Parse 33B compressed or 65B uncompressed NIST P-256 key
 pk, ok := p256.ParsePubKey(rawPubBytes)
 comb, ok := p256.BuildCombTable(pk.X, pk.Y)
 
-// 2. Verify hardware TouchID / Windows Hello assertion on-chain (~479M gas, <5% block)
+// Verify TouchID / Windows Hello assertion on-chain (~479M gas)
 parsed, err := webauthn.VerifyP256Assertion(nil, nil, comb, assertion, webauthn.VerifyOptions{
     ExpectedRPID:      "app.example.com",
     ExpectedOrigin:    "https://app.example.com",
     ExpectedChallenge: challenge32Bytes,
     RequireUV:         true,
 })`,
-      sdk: `import { SignetClient, extractP256PublicKeyFromSPKI, buildAdenaContractMessage } from "@signet/sdk";
+      sdk: `import {
+  SignetClient,
+  extractP256PublicKeyFromSPKI,
+  buildAdenaContractMessage,
+} from "@signet/sdk";
 
 const signet = new SignetClient();
 const domain = await signet.getDomainPrefix();
 const alice  = await signet.getAccount("alice");
 
-// Strictly validate 91-byte P-256 SPKI OID header from WebAuthn registration
+// Validates 91-byte P-256 SPKI OID header
 const pubKeyHex = extractP256PublicKeyFromSPKI(cred.response.getPublicKey());
 
-// Build Adena DoContract payload for gasless / relayed broadcast
 const msg = buildAdenaContractMessage({
   caller: relayerAddr,
   func: "ExecuteTransfer",
   args: ["alice", toAddr, 500000, "coffee", authDataHex, clientDataJSON, derSigHex],
 });`,
-      cli: `# Inspect live onyx-1 vault stats & Passkey Smart Accounts
+      cli: `# Inspect live onyx-1 protocol metrics & Smart Accounts
 node packages/cli/bin/signet.mjs stats
 node packages/cli/bin/signet.mjs account alice
 node packages/cli/bin/signet.mjs account carol
@@ -1055,9 +1338,11 @@ node packages/cli/bin/signet.mjs challenge alice g1akeqsvhucjt8gf5yupyzjxsjd29wv
     }
   }
 }
-// Exposes 7 live onyx-1 tools: signet_get_stats, signet_get_domain_prefix,
-// signet_list_accounts, signet_get_account, signet_compute_challenge,
-// signet_build_relayer_tx, signet_render_vault`
+
+// 7 live onyx-1 MCP tools:
+// signet_get_stats · signet_get_domain_prefix · signet_list_accounts
+// signet_get_account · signet_compute_challenge · signet_build_relayer_tx
+// signet_render_vault`
     };
     const qsEl = document.getElementById("quickstart-code");
     qsEl.textContent = SNIPPETS.gno;
@@ -1071,8 +1356,8 @@ node packages/cli/bin/signet.mjs challenge alice g1akeqsvhucjt8gf5yupyzjxsjd29wv
     document.getElementById("btn-copy-code").addEventListener("click", async (e) => {
       try {
         await navigator.clipboard.writeText(qsEl.textContent);
-        e.target.textContent = "Copied!";
-        setTimeout(() => { e.target.textContent = "Copy snippet"; }, 1400);
+        e.target.textContent = "Copied";
+        setTimeout(() => { e.target.textContent = "Copy"; }, 1400);
       } catch {}
     });
 
