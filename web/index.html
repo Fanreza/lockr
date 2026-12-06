@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>Signet — Native P-256 Passkey Smart Accounts on Gno.land</title>
+  <title>Signet: Native P-256 Passkey Smart Accounts on Gno.land</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
@@ -648,8 +648,13 @@
     async function qeval(expr) {
       const url = `${RPC}/abci_query?path=%22vm/qeval%22&data=0x${strToHex(VAULT + "." + expr)}`;
       const res = await fetch(url);
+      if (!res.ok) throw new Error(`RPC HTTP ${res.status}`);
       const j = await res.json();
-      const b64 = j?.result?.response?.ResponseBase?.Data || "";
+      const resp = j?.result?.response;
+      if (!resp || resp.ResponseBase?.Error) {
+        throw new Error(resp?.ResponseBase?.Log || "GnoVM ABCI query error");
+      }
+      const b64 = resp.ResponseBase?.Data || "";
       const decoded = base64ToUtf8(b64).trim();
       const m = decoded.match(/^\((".*")\s+string\)$/s);
       return m ? JSON.parse(m[1]) : decoded;
@@ -929,8 +934,9 @@
       try {
         const id = (document.getElementById("acct-id").value.trim() || "judge_enclave").toLowerCase();
         const keyId = (document.getElementById("sess-id").value.trim() || "agent1").toLowerCase();
-        const allowance = String(parseInt(document.getElementById("sess-cap").value.trim(), 10) || 500000);
-        const maxPerTx = String(Math.floor(Number(allowance) / 2) || 250000);
+        const allowanceNum = Math.max(1, parseInt(document.getElementById("sess-cap").value.trim(), 10) || 500000);
+        const allowance = String(allowanceNum);
+        const maxPerTx = String(Math.max(1, Math.floor(allowanceNum / 2)));
         const expiry = "99999999";
         // Generate a real cryptographic Ed25519 keypair via WebCrypto and keep the privateKey for session signing
         const kp = await crypto.subtle.generateKey({ name: "Ed25519" }, true, ["sign", "verify"]);

@@ -117,14 +117,16 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const rl = readline.createInterface({ input: process.stdin, terminal: false });
   rl.on("line", async (line) => {
     if (!line.trim()) return;
+    let reqId = null;
     try {
       const req = JSON.parse(line);
       if (req.id === undefined) return;
+      reqId = req.id;
       const res = await handleRpcMessage(req);
       process.stdout.write(JSON.stringify(res) + "\n");
     } catch (err) {
       process.stdout.write(
-        JSON.stringify({ jsonrpc: "2.0", id: null, error: { code: -32603, message: err.message } }) + "\n"
+        JSON.stringify({ jsonrpc: "2.0", id: reqId, error: { code: -32603, message: err.message } }) + "\n"
       );
     }
   });

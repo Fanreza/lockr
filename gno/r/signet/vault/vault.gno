@@ -78,6 +78,7 @@ type Account struct {
 	TxCount         uint64
 	Sessions        map[string]*SessionKey
 	SessionOrder    []string
+	UsedSessionIDs  map[string]bool // Prevents keyID reuse / nonce-reset replay after pruning
 	Guardians       []address
 	GuardianChoice  map[string]string // guardianAddr -> "alg:canonicalPubHex" (1 active vote per guardian, zero bloat)
 	PendingRecovery *RecoveryProposal
@@ -217,6 +218,7 @@ func CreateAccount(
 		RequireUV:      requireUV,
 		CreatedHeight:  runtime.ChainHeight(),
 		Sessions:       make(map[string]*SessionKey),
+		UsedSessionIDs: make(map[string]bool),
 		GuardianChoice: make(map[string]string),
 	}
 
@@ -604,6 +606,9 @@ func AddSessionKey(
 	if len(acct.SessionOrder) >= MaxSessionsPerAccount {
 		panic("maximum active session keys per account reached")
 	}
+	if acct.UsedSessionIDs[keyID] {
+		panic("session key ID already used")
+	}
 	if _, exists := acct.Sessions[keyID]; exists {
 		panic("session key ID already exists")
 	}
@@ -630,6 +635,7 @@ func AddSessionKey(
 		Allowance:    allowance,
 		ExpiryHeight: expiryHeight,
 	}
+	acct.UsedSessionIDs[keyID] = true
 	acct.SessionOrder = append(acct.SessionOrder, keyID)
 	appendAudit(acct, "SessionKeyAdded", keyID+" cap="+strconv.FormatInt(allowance, 10), signerTag)
 
@@ -670,6 +676,7 @@ func RevokeSessionKey(
 
 	acct.Nonce++
 	sk.Revoked = true
+	pruneInactiveSessions(acct)
 	appendAudit(acct, "SessionKeyRevoked", keyID, signerTag)
 
 	chain.Emit(
@@ -880,11 +887,10 @@ func ApproveRecovery(cur realm, accountID string, newAlg int, newPubKeyHex strin
 		return false
 	}
 
-	// Prevent timelock-reset griefing: if this exact canonical proposal is already queued,
-	// preserve the original QueuedHeight and ExecutableHeight.
-	if acct.PendingRecovery != nil &&
-		acct.PendingRecovery.NewAlg == newAlg &&
-		acct.PendingRecovery.NewPubKeyHex == canonHex {
+	// Prevent timelock-reset griefing (including N >= 4 competing-quorum ping-pong):
+	// if any PendingRecovery still holds active quorum, preserve it and its ExecutableHeight
+	// until it is executed, cancelled by the owner, or loses quorum.
+	if acct.PendingRecovery != nil {
 		return true
 	}
 
