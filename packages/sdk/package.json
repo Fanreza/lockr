@@ -1,0 +1,11 @@
+{
+  "name": "@signet/sdk",
+  "version": "1.0.0",
+  "description": "Zero-dependency SDK for Signet Native WebAuthn (P-256 & Ed25519) Passkey Smart Accounts on Gno.land.",
+  "type": "module",
+  "main": "./index.mjs",
+  "scripts": {
+    "test": "node --test ./sdk.test.mjs"
+  },
+  "license": "MIT"
+}
