@@ -32,6 +32,45 @@ func ParseUncompressedPubKey(raw []byte) (*PublicKey, bool) {
 	return &PublicKey{X: xBytes, Y: yBytes}, true
 }
 
+// ParseCompressedPubKey parses a 33-byte SEC1 compressed NIST P-256 public key
+// (0x02 || X for even Y, 0x03 || X for odd Y) and recovers Y via native modexp square root.
+func ParseCompressedPubKey(raw []byte) (*PublicKey, bool) {
+	if len(raw) != 33 || (raw[0] != 0x02 && raw[0] != 0x03) {
+		return nil, false
+	}
+	parity := uint64(raw[0] & 1)
+	x, ok := u256FromBytes(raw[1:])
+	if !ok || u256Cmp(x, pLimbs) >= 0 {
+		return nil, false
+	}
+	// rhs = x^3 - 3x + b (mod P)
+	x2 := feSquare(x)
+	x3 := feMul(x2, x)
+	threeX := feAdd(feDouble(x), x)
+	rhs := feAdd(feSub(x3, threeX), bStd)
+
+	y, ok := feSqrt(rhs)
+	if !ok {
+		return nil, false
+	}
+	if (y[0] & 1) != parity {
+		y = feSub(u256{}, y)
+	}
+	if !isOnCurve(x, y) {
+		return nil, false
+	}
+	return &PublicKey{X: u256ToBytes(x), Y: u256ToBytes(y)}, true
+}
+
+// ParsePubKey parses any SEC1 NIST P-256 public key format:
+// 33-byte compressed (0x02/0x03), 65-byte uncompressed (0x04), or 64-byte raw (X || Y).
+func ParsePubKey(raw []byte) (*PublicKey, bool) {
+	if len(raw) == 33 {
+		return ParseCompressedPubKey(raw)
+	}
+	return ParseUncompressedPubKey(raw)
+}
+
 // IsOnCurveBytes checks whether 32-byte big-endian (x, y) lies on NIST P-256.
 func IsOnCurveBytes(xBytes, yBytes []byte) bool {
 	x, ok1 := u256FromBytes(xBytes)

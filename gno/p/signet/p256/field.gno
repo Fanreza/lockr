@@ -47,11 +47,12 @@ var (
 
 	feOne = u256{1, 0, 0, 0}
 
-	expTwo       = []byte{2}
-	pBytes       []byte
-	pMinus2Bytes []byte
-	nBytes       []byte
-	nMinus2Bytes []byte
+	expTwo          = []byte{2}
+	pBytes          []byte
+	pMinus2Bytes    []byte
+	pPlus1Div4Bytes []byte
+	nBytes          []byte
+	nMinus2Bytes    []byte
 )
 
 func init() {
@@ -60,10 +61,31 @@ func init() {
 	pMinus2[0] -= 2
 	pMinus2Bytes = u256ToBytes(pMinus2)
 
+	// (P + 1) / 4 = 0x3fffffffc0000000400000000000000000000000400000000000000000000000
+	pPlus1Div4Bytes = u256ToBytes(u256{
+		0x0000000000000000,
+		0x0000000040000000,
+		0x4000000000000000,
+		0x3fffffffc0000000,
+	})
+
 	nBytes = u256ToBytes(nLimbs)
 	nMinus2 := nLimbs
 	nMinus2[0] -= 2
 	nMinus2Bytes = u256ToBytes(nMinus2)
+}
+
+// feSqrt computes a modular square root of a mod P using a^((P+1)/4) mod P
+// (valid since P ≡ 3 mod 4 for NIST P-256). Returns (root, true) iff a is a quadratic residue.
+func feSqrt(a u256) (u256, bool) {
+	var buf [32]byte
+	putU256(buf[:], a)
+	res := modexp.ModExp(buf[:], pPlus1Div4Bytes, pBytes)
+	y := u256From32(res)
+	if feSquare(y) != a {
+		return u256{}, false
+	}
+	return y, true
 }
 
 func u256FromBytes(b []byte) (u256, bool) {

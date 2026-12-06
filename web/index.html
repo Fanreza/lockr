@@ -412,6 +412,7 @@
         Signet
       </a>
       <nav class="nav">
+        <a href="#quickstart">Quickstart</a>
         <a href="#benchmark">Benchmarks</a>
         <a href="#vault">Live Vault</a>
         <a class="nav-cta" href="https://onyx.testnets.gno.land/r/g1ww8skjy9zvn6wg4pcky8r6pktk3jmhw8xw0u38/signet/v4/vault" target="_blank" rel="noreferrer">onyx-1 gnoweb ↗</a>
@@ -527,6 +528,28 @@
             </button>
             <div class="console" id="session-out">Creates a scoped Ed25519 session key (cap + block expiry) authorized by your hardware P-256 Passkey.</div>
           </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Developer Library Quickstart -->
+    <section class="section" id="quickstart">
+      <div class="section-head">
+        <h2>Drop-In Gno.land Library</h2>
+        <span>Zero math/big · Pure Gno p/ packages + JS/TS SDK + CLI + MCP</span>
+      </div>
+      <div class="enclave">
+        <div class="enclave-head">
+          <div class="tabs" id="code-tabs">
+            <button type="button" class="tab code-tab active" data-code="gno">Gno Realm</button>
+            <button type="button" class="tab code-tab" data-code="sdk">@signet/sdk</button>
+            <button type="button" class="tab code-tab" data-code="cli">@signet/cli</button>
+            <button type="button" class="tab code-tab" data-code="mcp">@signet/mcp</button>
+          </div>
+          <button type="button" id="btn-copy-code" style="background:transparent;border:1px solid var(--border-strong);color:var(--text);font-family:var(--mono);font-size:11px;padding:5px 10px;border-radius:6px;cursor:pointer;">Copy snippet</button>
+        </div>
+        <div class="enclave-body">
+          <pre class="console" id="quickstart-code" style="margin:0;min-height:170px;color:#E6EDF3;font-size:12.5px;line-height:1.65;"></pre>
         </div>
       </div>
     </section>
@@ -982,6 +1005,75 @@
       } catch (err) {
         out.textContent = "Broadcast: " + err.message;
       }
+    });
+
+    // Developer Quickstart Code Tabs
+    const SNIPPETS = {
+      gno: `import (
+    "gno.land/p/g1ww8skjy9zvn6wg4pcky8r6pktk3jmhw8xw0u38/signet/v3/p256"
+    "gno.land/p/g1ww8skjy9zvn6wg4pcky8r6pktk3jmhw8xw0u38/signet/v3/webauthn"
+)
+
+// 1. Parse compressed (33B) or uncompressed (65B) NIST P-256 key & build 4-chunk CombTable
+pk, ok := p256.ParsePubKey(rawPubBytes)
+comb, ok := p256.BuildCombTable(pk.X, pk.Y)
+
+// 2. Verify hardware TouchID / Windows Hello assertion on-chain (~479M gas, <5% block)
+parsed, err := webauthn.VerifyP256Assertion(nil, nil, comb, assertion, webauthn.VerifyOptions{
+    ExpectedRPID:      "app.example.com",
+    ExpectedOrigin:    "https://app.example.com",
+    ExpectedChallenge: challenge32Bytes,
+    RequireUV:         true,
+})`,
+      sdk: `import { SignetClient, extractP256PublicKeyFromSPKI, buildAdenaContractMessage } from "@signet/sdk";
+
+const signet = new SignetClient();
+const domain = await signet.getDomainPrefix();
+const alice  = await signet.getAccount("alice");
+
+// Strictly validate 91-byte P-256 SPKI OID header from WebAuthn registration
+const pubKeyHex = extractP256PublicKeyFromSPKI(cred.response.getPublicKey());
+
+// Build Adena DoContract payload for gasless / relayed broadcast
+const msg = buildAdenaContractMessage({
+  caller: relayerAddr,
+  func: "ExecuteTransfer",
+  args: ["alice", toAddr, 500000, "coffee", authDataHex, clientDataJSON, derSigHex],
+});`,
+      cli: `# Inspect live onyx-1 vault stats & Passkey Smart Accounts
+node packages/cli/bin/signet.mjs stats
+node packages/cli/bin/signet.mjs account alice
+node packages/cli/bin/signet.mjs account carol
+
+# Compute domain-separated SHA-256 transfer challenge
+node packages/cli/bin/signet.mjs challenge alice g1akeqsvhucjt8gf5yupyzjxsjd29wv8fayng37c 500000 coffee`,
+      mcp: `{
+  "mcpServers": {
+    "signet": {
+      "command": "node",
+      "args": ["packages/mcp/server.mjs"]
+    }
+  }
+}
+// Exposes 7 live onyx-1 tools: signet_get_stats, signet_get_domain_prefix,
+// signet_list_accounts, signet_get_account, signet_compute_challenge,
+// signet_build_relayer_tx, signet_render_vault`
+    };
+    const qsEl = document.getElementById("quickstart-code");
+    qsEl.textContent = SNIPPETS.gno;
+    document.querySelectorAll(".code-tab").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".code-tab").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        qsEl.textContent = SNIPPETS[btn.dataset.code] || "";
+      });
+    });
+    document.getElementById("btn-copy-code").addEventListener("click", async (e) => {
+      try {
+        await navigator.clipboard.writeText(qsEl.textContent);
+        e.target.textContent = "Copied!";
+        setTimeout(() => { e.target.textContent = "Copy snippet"; }, 1400);
+      } catch {}
     });
 
     loadLive();

@@ -47,9 +47,11 @@ All 3 Signet packages and **13 live end-to-end vault transactions** (including a
 ```
 signet/
 ├── gno/
-│   ├── p/signet/p256/        # Pure-Gno NIST P-256 (modexp quarter-square, 4-chunk Comb, RFC 6979 & edge-case tests)
-│   ├── p/signet/webauthn/    # Fail-closed W3C WebAuthn / FIDO2 verifier (strict JSON, crossOrigin:false, ES256 & EdDSA)
-│   └── r/signet/vault/       # Passkey Smart Accounts (batch transfers, capped sessions, timelocked 2-of-N recovery)
+│   ├── p/signet/p256/            # Pure-Gno NIST P-256 (modexp quarter-square, 4-chunk Comb, compressed SEC1, RFC 6979)
+│   ├── p/signet/webauthn/        # Fail-closed W3C WebAuthn / FIDO2 verifier (strict JSON, crossOrigin:false, ES256 & EdDSA)
+│   ├── r/signet/vault/           # Passkey Smart Accounts (batch transfers, capped sessions, timelocked 2-of-N recovery)
+│   └── r/signet/examples/        # 15-line third-party realm integration example (passkey_gate)
+├── docs/INTEGRATION.md           # Copy-pasteable Gno Realm, SDK, CLI & MCP integration recipes
 ├── packages/
 │   ├── sdk/                  # @signet/sdk (browser + Node UTF-8/base64, SPKI OID validation, .d.ts, Adena & gnokey builders)
 │   ├── cli/                  # @signet/cli (stats, domain, accounts, account, challenge, batch-challenge, safe build-tx)
@@ -76,4 +78,4 @@ node packages/cli/bin/signet.mjs stats
 node packages/cli/bin/signet.mjs account alice
 ```
 
-See [SECURITY.md](./SECURITY.md) for the complete cryptographic & vault security model.
+See [docs/INTEGRATION.md](./docs/INTEGRATION.md) for copy-pasteable Gno/SDK/MCP recipes and [SECURITY.md](./SECURITY.md) for the complete cryptographic & vault security model.

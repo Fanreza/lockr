@@ -302,3 +302,30 @@ func TestCombTableEquivalenceAndLowS(t *testing.T) {
 		t.Fatalf("VerifyWithComb accepted tampered digest")
 	}
 }
+
+func TestParseCompressedPubKeyAndAutoParse(t *testing.T) {
+	// Official RFC 6979 pubkey: Y ends in 0x99 (odd -> prefix 0x03)
+	qxHex := "60FED4BA255A9D31C961EB74C6356D68C049B8923B61FA6CE669622E60F29FB6"
+	qyHex := "7903FE1008B8BC99A41AE9E95628BC64F2F1B20C2D7E9F5177A3C294D4462299"
+	pkOdd, ok := ParsePubKey(mustHex(t, "03"+qxHex))
+	if !ok || hex.EncodeToString(pkOdd.Y) != "7903fe1008b8bc99a41ae9e95628bc64f2f1b20c2d7e9f5177a3c294d4462299" {
+		t.Fatalf("ParseCompressedPubKey(0x03) failed to recover odd Y")
+	}
+	// Even parity (0x02) must recover P - Y (negated point on curve)
+	pkEven, ok := ParseCompressedPubKey(mustHex(t, "02"+qxHex))
+	if !ok || !IsOnCurveBytes(pkEven.X, pkEven.Y) || (pkEven.Y[31]&1) != 0 {
+		t.Fatalf("ParseCompressedPubKey(0x02) failed to recover even Y")
+	}
+	// Also verify ParsePubKey works on 65-byte uncompressed
+	pkUncomp, ok := ParsePubKey(mustHex(t, "04"+qxHex+qyHex))
+	if !ok || hex.EncodeToString(pkUncomp.X) != hex.EncodeToString(pkOdd.X) {
+		t.Fatalf("ParsePubKey(0x04) mismatch")
+	}
+	// Reject wrong prefix (0x04 with 33 bytes) and x >= P
+	if _, okBad := ParseCompressedPubKey(mustHex(t, "04"+qxHex)); okBad {
+		t.Fatalf("accepted 33-byte key with 0x04 prefix")
+	}
+	if _, okBig := ParseCompressedPubKey(append([]byte{0x02}, pBytes...)); okBig {
+		t.Fatalf("accepted compressed key with x >= P")
+	}
+}
