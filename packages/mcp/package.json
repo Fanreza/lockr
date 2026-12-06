@@ -1,0 +1,11 @@
+{
+  "name": "@signet/mcp",
+  "version": "2.0.0",
+  "type": "module",
+  "bin": {
+    "signet-mcp": "./server.mjs"
+  },
+  "scripts": {
+    "test": "node --test mcp.test.mjs"
+  }
+}

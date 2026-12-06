@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { SignetClient } from "../../sdk/index.mjs";
+import { SignetClient, buildGnokeyCallArgs } from "../../sdk/index.mjs";
 
 const client = new SignetClient();
 const args = process.argv.slice(2);
@@ -7,18 +7,25 @@ const cmd = args[0];
 
 async function main() {
   if (!cmd || cmd === "-h" || cmd === "--help") {
-    console.log(`Signet CLI v1 (Native WebAuthn P-256 Smart Accounts on Gno.land onyx-1)
+    console.log(`Signet CLI v2 (Native WebAuthn P-256 & Ed25519 Smart Accounts on Gno.land onyx-1)
 
 Usage:
   signet stats
+  signet domain
   signet accounts
   signet account <id>
   signet challenge <id> <toAddr> <amountUgnot> [memo]
+  signet batch-challenge <id> <recipientsCSV> <amountsCSV> [memo]
+  signet build-tx <func> [arg1 arg2 ...]
 `);
     return;
   }
   if (cmd === "stats") {
     console.log(JSON.stringify(await client.getStats(), null, 2));
+    return;
+  }
+  if (cmd === "domain") {
+    console.log(await client.getDomainPrefix());
     return;
   }
   if (cmd === "accounts") {
@@ -30,8 +37,16 @@ Usage:
     return;
   }
   if (cmd === "challenge") {
-    const ch = await client.computeTransferChallenge(args[1], args[2], Number(args[3]), args[4] || "");
-    console.log(ch);
+    console.log(await client.computeTransferChallenge(args[1], args[2], Number(args[3]), args[4] || ""));
+    return;
+  }
+  if (cmd === "batch-challenge") {
+    console.log(await client.computeBatchTransferChallenge(args[1], args[2], args[3], args[4] || ""));
+    return;
+  }
+  if (cmd === "build-tx") {
+    const cliArgs = buildGnokeyCallArgs({ func: args[1], args: args.slice(2) });
+    console.log("gnokey " + cliArgs.map((a) => (a.includes(" ") ? JSON.stringify(a) : a)).join(" "));
     return;
   }
   console.error("Unknown command:", cmd);

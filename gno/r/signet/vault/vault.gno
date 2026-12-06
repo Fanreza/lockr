@@ -1,9 +1,11 @@
-// Package vault implements Signet: Native WebAuthn / Passkey Smart Accounts on Gno.land.
+// Package vault implements Signet v2: Native WebAuthn / Passkey Smart Accounts on Gno.land.
 //
 // Accounts are controlled directly by hardware authenticators (Apple TouchID/FaceID,
 // Windows Hello, Android Keystore, YubiKey) using pure-Gno NIST P-256 (ES256) or
 // native Ed25519 (EdDSA) verification. Any relayer can broadcast a user's signed
-// WebAuthn assertion; authorization is enforced 100% cryptographically on-chain.
+// WebAuthn assertion; authorization is enforced 100% cryptographically on-chain
+// with chain-ID + realm-path domain separation, monotonic signCount anti-cloning,
+// atomic batch transfers, scoped revocable session keys, and 2-of-N guardian recovery.
 package vault
 
 import (
@@ -17,14 +19,16 @@ import (
 	"strconv"
 	"strings"
 
-	"gno.land/p/g1ww8skjy9zvn6wg4pcky8r6pktk3jmhw8xw0u38/signet/p256"
-	"gno.land/p/g1ww8skjy9zvn6wg4pcky8r6pktk3jmhw8xw0u38/signet/webauthn"
+	"gno.land/p/g1ww8skjy9zvn6wg4pcky8r6pktk3jmhw8xw0u38/signet/v2/p256"
+	"gno.land/p/g1ww8skjy9zvn6wg4pcky8r6pktk3jmhw8xw0u38/signet/v2/webauthn"
 )
 
 const (
-	DefaultDenom = "ugnot"
-	MaxGuardians = 5
-	MaxAuditLogs = 40
+	DefaultDenom       = "ugnot"
+	MaxGuardians       = 5
+	MaxBatchRecipients = 10
+	MaxAuditLogs       = 40
+	VaultPkgPath       = "gno.land/r/g1ww8skjy9zvn6wg4pcky8r6pktk3jmhw8xw0u38/signet/v2/vault"
 )
 
 type SessionKey struct {
@@ -64,7 +68,7 @@ type Account struct {
 	Sessions      map[string]*SessionKey
 	SessionOrder  []string
 	Guardians     []address
-	GuardianVotes map[string]map[string]bool // newPubKeyHex -> guardianAddr -> true
+	GuardianVotes map[string]map[string]bool // "alg:newPubKeyHex" -> guardianAddr -> true
 	Audit         []AuditEntry
 }
 
@@ -84,6 +88,15 @@ func resetVault() {
 	accountOrder = nil
 	totalTxCount = 0
 	totalVolUgnot = 0
+}
+
+func domainPrefix() string {
+	return "signet:v2:" + runtime.ChainID() + ":" + VaultPkgPath + ":"
+}
+
+// GetDomainPrefix returns the active chain-ID + realm-path domain separation prefix.
+func GetDomainPrefix() string {
+	return domainPrefix()
 }
 
 func validateAccountID(raw string) string {
@@ -114,8 +127,7 @@ func appendAudit(a *Account, action, detail, signer string) {
 }
 
 // CreateAccount registers a new Passkey-controlled Smart Account and optionally funds it.
-// For alg = -7 (ES256), pubKeyHex is a 65-byte (130 hex) or 64-byte (128 hex) uncompressed NIST P-256 key.
-// For alg = -8 (EdDSA), pubKeyHex is a 32-byte (64 hex) Ed25519 public key.
+// Enforces direct user call so no intermediary realm can spoof unsafe.OriginSend().
 func CreateAccount(
 	cur realm,
 	accountID string,
@@ -125,6 +137,9 @@ func CreateAccount(
 	pubKeyHex string,
 	requireUV bool,
 ) {
+	if !cur.Previous().IsUserCall() {
+		panic("direct user call required")
+	}
 	id := validateAccountID(accountID)
 	if _, exists := accounts[id]; exists {
 		panic("account ID already registered")
@@ -174,7 +189,7 @@ func CreateAccount(
 		panic("unsupported COSE algorithm (use -7 for ES256/P-256 or -8 for EdDSA/Ed25519)")
 	}
 
-	// Accept optional initial ugnot deposit
+	// Accept optional initial ugnot deposit safely (direct user call enforced above)
 	sent := unsafe.OriginSend().AmountOf(DefaultDenom)
 	if sent > 0 {
 		b := banker.NewBanker(banker.BankerTypeRealmSend, cur)
@@ -226,14 +241,23 @@ func Deposit(cur realm, accountID string) {
 	)
 }
 
-// --- Deterministic Challenge Builders (Replay-Protected by Account Nonce) ---
+// --- Deterministic Domain-Separated Challenge Builders ---
 
 func ComputeTransferChallengeHex(accountID, toAddrStr string, amountUgnot int64, memo string) string {
 	acct, ok := accounts[validateAccountID(accountID)]
 	if !ok {
 		panic("account not found")
 	}
-	ch := transferChallenge(acct.ID, acct.Nonce, toAddrStr, amountUgnot, memo)
+	ch := transferChallenge(acct.ID, acct.Nonce, strings.TrimSpace(toAddrStr), amountUgnot, memo)
+	return hex.EncodeToString(ch[:])
+}
+
+func ComputeBatchTransferChallengeHex(accountID, recipientsCSV, amountsCSV, memo string) string {
+	acct, ok := accounts[validateAccountID(accountID)]
+	if !ok {
+		panic("account not found")
+	}
+	ch := batchTransferChallenge(acct.ID, acct.Nonce, recipientsCSV, amountsCSV, memo)
 	return hex.EncodeToString(ch[:])
 }
 
@@ -242,12 +266,40 @@ func ComputeSessionAddChallengeHex(accountID, keyID, edPubHex string, maxPerTx, 
 	if !ok {
 		panic("account not found")
 	}
-	ch := sessionAddChallenge(acct.ID, acct.Nonce, keyID, edPubHex, maxPerTx, allowance, expiryHeight)
+	ch := sessionAddChallenge(acct.ID, acct.Nonce, validateAccountID(keyID), edPubHex, maxPerTx, allowance, expiryHeight)
+	return hex.EncodeToString(ch[:])
+}
+
+func ComputeSessionRevokeChallengeHex(accountID, keyID string) string {
+	acct, ok := accounts[validateAccountID(accountID)]
+	if !ok {
+		panic("account not found")
+	}
+	ch := sessionRevokeChallenge(acct.ID, acct.Nonce, validateAccountID(keyID))
+	return hex.EncodeToString(ch[:])
+}
+
+func ComputeGuardiansChallengeHex(accountID, guardiansCSV string) string {
+	acct, ok := accounts[validateAccountID(accountID)]
+	if !ok {
+		panic("account not found")
+	}
+	_, canonical := parseStrictGuardians(guardiansCSV)
+	ch := guardiansChallenge(acct.ID, acct.Nonce, canonical)
+	return hex.EncodeToString(ch[:])
+}
+
+func ComputeCancelRecoveryChallengeHex(accountID string) string {
+	acct, ok := accounts[validateAccountID(accountID)]
+	if !ok {
+		panic("account not found")
+	}
+	ch := cancelRecoveryChallenge(acct.ID, acct.Nonce)
 	return hex.EncodeToString(ch[:])
 }
 
 func transferChallenge(accountID string, nonce uint64, toAddr string, amount int64, memo string) [32]byte {
-	msg := "signet:v1:transfer:" + accountID + ":" +
+	msg := domainPrefix() + "transfer:" + accountID + ":" +
 		strconv.FormatUint(nonce, 10) + ":" +
 		toAddr + ":" +
 		strconv.FormatInt(amount, 10) + ":" +
@@ -255,15 +307,52 @@ func transferChallenge(accountID string, nonce uint64, toAddr string, amount int
 	return sha256.Sum256([]byte(msg))
 }
 
+func batchTransferChallenge(accountID string, nonce uint64, recipientsCSV, amountsCSV, memo string) [32]byte {
+	msg := domainPrefix() + "batch_transfer:" + accountID + ":" +
+		strconv.FormatUint(nonce, 10) + ":" +
+		recipientsCSV + ":" +
+		amountsCSV + ":" +
+		memo
+	return sha256.Sum256([]byte(msg))
+}
+
 func sessionAddChallenge(accountID string, nonce uint64, keyID, edPubHex string, maxPerTx, allowance, expiry int64) [32]byte {
-	msg := "signet:v1:add_session:" + accountID + ":" +
+	msg := domainPrefix() + "add_session:" + accountID + ":" +
 		strconv.FormatUint(nonce, 10) + ":" +
 		keyID + ":" +
-		strings.ToLower(strings.TrimPrefix(edPubHex, "0x")) + ":" +
+		strings.ToLower(strings.TrimPrefix(strings.TrimSpace(edPubHex), "0x")) + ":" +
 		strconv.FormatInt(maxPerTx, 10) + ":" +
 		strconv.FormatInt(allowance, 10) + ":" +
 		strconv.FormatInt(expiry, 10)
 	return sha256.Sum256([]byte(msg))
+}
+
+func sessionRevokeChallenge(accountID string, nonce uint64, keyID string) [32]byte {
+	msg := domainPrefix() + "revoke_session:" + accountID + ":" +
+		strconv.FormatUint(nonce, 10) + ":" +
+		keyID
+	return sha256.Sum256([]byte(msg))
+}
+
+func guardiansChallenge(accountID string, nonce uint64, canonicalCSV string) [32]byte {
+	msg := domainPrefix() + "guardians:" + accountID + ":" +
+		strconv.FormatUint(nonce, 10) + ":" +
+		canonicalCSV
+	return sha256.Sum256([]byte(msg))
+}
+
+func cancelRecoveryChallenge(accountID string, nonce uint64) [32]byte {
+	msg := domainPrefix() + "cancel_recovery:" + accountID + ":" +
+		strconv.FormatUint(nonce, 10)
+	return sha256.Sum256([]byte(msg))
+}
+
+func sessionTransferMessage(accountID, keyID string, skNonce uint64, toAddr string, amount int64, memo string) string {
+	return domainPrefix() + "session_transfer:" + accountID + ":" + keyID + ":" +
+		strconv.FormatUint(skNonce, 10) + ":" +
+		toAddr + ":" +
+		strconv.FormatInt(amount, 10) + ":" +
+		memo
 }
 
 func verifyAccountPasskey(acct *Account, challenge []byte, authDataHex, clientDataJSON, sigHex string) string {
@@ -301,8 +390,9 @@ func verifyAccountPasskey(acct *Account, challenge []byte, authDataHex, clientDa
 		panic("passkey verification failed: " + err.Error())
 	}
 
-	// Hardware clone detection when authenticator maintains a non-zero signCount
-	if parsed.SignCount > 0 {
+	// Hardware clone detection: once a non-zero signCount is observed, strictly enforce monotonic growth
+	// even if a cloned/spoofed assertion sends signCount == 0.
+	if parsed.SignCount > 0 || acct.LastSignCount > 0 {
 		if parsed.SignCount <= acct.LastSignCount {
 			panic("authenticator signCount rollback detected (possible cloned key)")
 		}
@@ -360,6 +450,79 @@ func ExecuteTransfer(
 		"to", toAddr.String(),
 		"amountUgnot", strconv.FormatInt(amountUgnot, 10),
 		"nonce", strconv.FormatUint(acct.Nonce-1, 10),
+		"signer", signerTag,
+	)
+}
+
+// ExecuteBatchTransfer atomically pays up to 10 recipients in a single Passkey signature.
+func ExecuteBatchTransfer(
+	cur realm,
+	accountID string,
+	recipientsCSV string,
+	amountsCSV string,
+	memo string,
+	authDataHex string,
+	clientDataJSON string,
+	sigHex string,
+) {
+	id := validateAccountID(accountID)
+	acct, ok := accounts[id]
+	if !ok {
+		panic("account not found")
+	}
+
+	rawRecips := strings.Split(recipientsCSV, ",")
+	rawAmts := strings.Split(amountsCSV, ",")
+	if len(rawRecips) == 0 || len(rawRecips) > MaxBatchRecipients || len(rawRecips) != len(rawAmts) {
+		panic("invalid batch recipients or amounts length")
+	}
+
+	recips := make([]address, len(rawRecips))
+	amts := make([]int64, len(rawAmts))
+	normRecips := make([]string, len(rawRecips))
+	normAmts := make([]string, len(rawAmts))
+	var total int64
+
+	for i := 0; i < len(rawRecips); i++ {
+		a := address(strings.TrimSpace(rawRecips[i]))
+		if !a.IsValid() {
+			panic("invalid recipient address in batch")
+		}
+		v, err := strconv.ParseInt(strings.TrimSpace(rawAmts[i]), 10, 64)
+		if err != nil || v <= 0 {
+			panic("invalid amount in batch")
+		}
+		if v > acct.BalanceUgnot-total {
+			panic("insufficient vault balance for batch")
+		}
+		recips[i] = a
+		amts[i] = v
+		normRecips[i] = a.String()
+		normAmts[i] = strconv.FormatInt(v, 10)
+		total += v
+	}
+
+	ch := batchTransferChallenge(acct.ID, acct.Nonce, strings.Join(normRecips, ","), strings.Join(normAmts, ","), memo)
+	signerTag := verifyAccountPasskey(acct, ch[:], authDataHex, clientDataJSON, sigHex)
+
+	acct.Nonce++
+	acct.BalanceUgnot -= total
+	acct.TxCount++
+	totalTxCount++
+	totalVolUgnot += total
+
+	b := banker.NewBanker(banker.BankerTypeRealmSend, cur)
+	for i := 0; i < len(recips); i++ {
+		b.SendCoins(cur.Address(), recips[i], chain.NewCoins(chain.NewCoin(DefaultDenom, amts[i])))
+	}
+
+	appendAudit(acct, "BatchTransfer", strconv.Itoa(len(recips))+" recipients, total="+strconv.FormatInt(total, 10)+" ugnot", signerTag)
+
+	chain.Emit(
+		"PasskeyBatchTransferExecuted",
+		"accountId", id,
+		"count", strconv.Itoa(len(recips)),
+		"totalUgnot", strconv.FormatInt(total, 10),
 		"signer", signerTag,
 	)
 }
@@ -422,6 +585,43 @@ func AddSessionKey(
 	)
 }
 
+// RevokeSessionKey immediately revokes an active Ed25519 session key (Passkey-authorized).
+func RevokeSessionKey(
+	cur realm,
+	accountID string,
+	keyID string,
+	authDataHex string,
+	clientDataJSON string,
+	sigHex string,
+) {
+	id := validateAccountID(accountID)
+	acct, ok := accounts[id]
+	if !ok {
+		panic("account not found")
+	}
+	keyID = validateAccountID(keyID)
+	sk, exists := acct.Sessions[keyID]
+	if !exists {
+		panic("session key not found")
+	}
+	if sk.Revoked {
+		panic("session key already revoked")
+	}
+
+	ch := sessionRevokeChallenge(acct.ID, acct.Nonce, keyID)
+	signerTag := verifyAccountPasskey(acct, ch[:], authDataHex, clientDataJSON, sigHex)
+
+	acct.Nonce++
+	sk.Revoked = true
+	appendAudit(acct, "SessionKeyRevoked", keyID, signerTag)
+
+	chain.Emit(
+		"SessionKeyRevoked",
+		"accountId", id,
+		"keyId", keyID,
+	)
+}
+
 // ExecuteSessionTransfer executes a fast (~1M gas) Ed25519-signed transfer bounded by
 // the session key's per-tx cap, remaining allowance, and expiry block height.
 func ExecuteSessionTransfer(
@@ -452,7 +652,7 @@ func ExecuteSessionTransfer(
 	if amountUgnot <= 0 || amountUgnot > sk.MaxPerTx {
 		panic("amount exceeds session key per-tx limit")
 	}
-	if sk.Spent+amountUgnot > sk.Allowance {
+	if amountUgnot > sk.Allowance-sk.Spent {
 		panic("amount exceeds remaining session allowance")
 	}
 	if acct.BalanceUgnot < amountUgnot {
@@ -463,11 +663,7 @@ func ExecuteSessionTransfer(
 	if err != nil || len(sigBytes) != 64 {
 		panic("invalid Ed25519 signature")
 	}
-	msg := "signet:v1:session_transfer:" + acct.ID + ":" + sk.KeyID + ":" +
-		strconv.FormatUint(sk.Nonce, 10) + ":" +
-		toAddr.String() + ":" +
-		strconv.FormatInt(amountUgnot, 10) + ":" +
-		memo
+	msg := sessionTransferMessage(acct.ID, sk.KeyID, sk.Nonce, toAddr.String(), amountUgnot, memo)
 	if !ed25519.Verify(sk.PubKey, []byte(msg), sigBytes) {
 		panic("invalid session key Ed25519 signature")
 	}
@@ -493,7 +689,31 @@ func ExecuteSessionTransfer(
 	)
 }
 
+func parseStrictGuardians(guardiansCSV string) ([]address, string) {
+	parts := strings.Split(guardiansCSV, ",")
+	if len(parts) < 2 || len(parts) > MaxGuardians {
+		panic("guardians count must be between 2 and 5")
+	}
+	list := make([]address, 0, len(parts))
+	norm := make([]string, 0, len(parts))
+	seen := make(map[string]bool)
+	for _, p := range parts {
+		a := address(strings.TrimSpace(p))
+		if !a.IsValid() {
+			panic("invalid guardian address")
+		}
+		if seen[a.String()] {
+			panic("duplicate guardian address")
+		}
+		seen[a.String()] = true
+		list = append(list, a)
+		norm = append(norm, a.String())
+	}
+	return list, strings.Join(norm, ",")
+}
+
 // ConfigureGuardians sets guardian addresses for 2-of-N social key recovery (Passkey-authorized).
+// Strictly validates every entry with zero silent truncation.
 func ConfigureGuardians(
 	cur realm,
 	accountID string,
@@ -507,36 +727,50 @@ func ConfigureGuardians(
 	if !ok {
 		panic("account not found")
 	}
-	parts := strings.Split(guardiansCSV, ",")
-	var list []address
-	seen := make(map[string]bool)
-	for _, p := range parts {
-		a := address(strings.TrimSpace(p))
-		if !a.IsValid() || seen[a.String()] {
-			continue
-		}
-		seen[a.String()] = true
-		list = append(list, a)
-		if len(list) >= MaxGuardians {
-			break
-		}
-	}
-	if len(list) < 2 {
-		panic("at least 2 distinct valid guardians required")
-	}
+	list, canonical := parseStrictGuardians(guardiansCSV)
 
-	msg := "signet:v1:guardians:" + acct.ID + ":" + strconv.FormatUint(acct.Nonce, 10) + ":" + guardiansCSV
-	ch := sha256.Sum256([]byte(msg))
+	ch := guardiansChallenge(acct.ID, acct.Nonce, canonical)
 	signerTag := verifyAccountPasskey(acct, ch[:], authDataHex, clientDataJSON, sigHex)
 
 	acct.Nonce++
 	acct.Guardians = list
 	acct.GuardianVotes = make(map[string]map[string]bool)
 	appendAudit(acct, "GuardiansConfigured", strconv.Itoa(len(list))+" guardians", signerTag)
+
+	chain.Emit(
+		"GuardiansConfigured",
+		"accountId", id,
+		"count", strconv.Itoa(len(list)),
+	)
+}
+
+// CancelRecovery lets the Passkey owner wipe all pending guardian recovery votes.
+func CancelRecovery(
+	cur realm,
+	accountID string,
+	authDataHex string,
+	clientDataJSON string,
+	sigHex string,
+) {
+	id := validateAccountID(accountID)
+	acct, ok := accounts[id]
+	if !ok {
+		panic("account not found")
+	}
+
+	ch := cancelRecoveryChallenge(acct.ID, acct.Nonce)
+	signerTag := verifyAccountPasskey(acct, ch[:], authDataHex, clientDataJSON, sigHex)
+
+	acct.Nonce++
+	acct.GuardianVotes = make(map[string]map[string]bool)
+	appendAudit(acct, "RecoveryCancelled", "pending guardian votes cleared", signerTag)
+
+	chain.Emit("RecoveryCancelled", "accountId", id)
 }
 
 // ApproveRecovery lets a configured guardian vote to rotate a lost account's Passkey.
-// Once 2 distinct guardians approve the same (newAlg, newPubKeyHex), rotation executes atomically.
+// Once 2 distinct guardians approve the same (newAlg, newPubKeyHex), rotation executes atomically
+// and automatically revokes all existing session keys.
 func ApproveRecovery(cur realm, accountID string, newAlg int, newPubKeyHex string) bool {
 	caller := cur.Previous().Address()
 	id := validateAccountID(accountID)
@@ -560,6 +794,23 @@ func ApproveRecovery(cur realm, accountID string, newAlg int, newPubKeyHex strin
 	if err != nil {
 		panic("invalid new public key hex")
 	}
+	// Validate target key upfront before recording vote
+	var newPK *p256.PublicKey
+	switch newAlg {
+	case webauthn.AlgES256:
+		var okPK bool
+		newPK, okPK = p256.ParseUncompressedPubKey(rawPub)
+		if !okPK {
+			panic("invalid new P-256 public key")
+		}
+	case webauthn.AlgEdDSA:
+		if len(rawPub) != 32 {
+			panic("invalid new Ed25519 public key")
+		}
+	default:
+		panic("unsupported COSE algorithm")
+	}
+
 	key := strconv.Itoa(newAlg) + ":" + cleanHex
 	votes := acct.GuardianVotes[key]
 	if votes == nil {
@@ -574,44 +825,45 @@ func ApproveRecovery(cur realm, accountID string, newAlg int, newPubKeyHex strin
 	}
 
 	// Execute key rotation upon reaching 2-of-N guardian quorum
-	switch newAlg {
-	case webauthn.AlgES256:
-		pk, ok := p256.ParseUncompressedPubKey(rawPub)
-		if !ok {
-			panic("invalid new P-256 public key")
-		}
-		comb, ok := p256.BuildCombTable(pk.X, pk.Y)
+	if newAlg == webauthn.AlgES256 {
+		comb, ok := p256.BuildCombTable(newPK.X, newPK.Y)
 		if !ok {
 			panic("failed to build comb table")
 		}
 		acct.Alg = webauthn.AlgES256
-		acct.PubKeyX = pk.X
-		acct.PubKeyY = pk.Y
+		acct.PubKeyX = newPK.X
+		acct.PubKeyY = newPK.Y
 		acct.PubKeyEd = nil
 		acct.Comb = comb
-	case webauthn.AlgEdDSA:
-		if len(rawPub) != 32 {
-			panic("invalid new Ed25519 public key")
-		}
+	} else {
 		acct.Alg = webauthn.AlgEdDSA
 		acct.PubKeyEd = rawPub
 		acct.PubKeyX = nil
 		acct.PubKeyY = nil
 		acct.Comb = nil
-	default:
-		panic("unsupported COSE algorithm")
+	}
+
+	// Security: immediately revoke all active session keys on key rotation
+	revokedCount := 0
+	for _, skID := range acct.SessionOrder {
+		sk := acct.Sessions[skID]
+		if sk != nil && !sk.Revoked {
+			sk.Revoked = true
+			revokedCount++
+		}
 	}
 
 	acct.PubKeyHex = cleanHex
 	acct.LastSignCount = 0
 	acct.Nonce++
 	acct.GuardianVotes = make(map[string]map[string]bool)
-	appendAudit(acct, "KeyRotated", "2-of-N guardian quorum reached", "guardian")
+	appendAudit(acct, "KeyRotated", "2-of-N quorum; revoked "+strconv.Itoa(revokedCount)+" sessions", "guardian")
 
 	chain.Emit(
 		"PasskeyRecovered",
 		"accountId", id,
 		"newAlg", strconv.Itoa(newAlg),
+		"revokedSessions", strconv.Itoa(revokedCount),
 	)
 	return true
 }

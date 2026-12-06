@@ -1,9 +1,10 @@
 // Package webauthn implements W3C WebAuthn / FIDO2 assertion verification in pure Gno.
 //
 // It parses authenticatorData (rpIdHash, UP/UV biometric flags, monotonic signCount),
-// verifies clientDataJSON (type, base64url challenge binding, origin binding),
+// strictly validates top-level clientDataJSON fields (type, base64url challenge binding,
+// origin binding, crossOrigin == false rejection, duplicate-key rejection),
 // computes SHA-256(authenticatorData || SHA-256(clientDataJSON)), and verifies
-// hardware signatures over both COSE ES256 (NIST P-256 via p/signet/p256) and
+// hardware signatures over both COSE ES256 (NIST P-256 via p/signet/v2/p256) and
 // COSE EdDSA (Ed25519 via native crypto/ed25519).
 package webauthn
 
@@ -15,7 +16,7 @@ import (
 	"errors"
 	"strings"
 
-	"gno.land/p/g1ww8skjy9zvn6wg4pcky8r6pktk3jmhw8xw0u38/signet/p256"
+	"gno.land/p/g1ww8skjy9zvn6wg4pcky8r6pktk3jmhw8xw0u38/signet/v2/p256"
 )
 
 const (
@@ -62,33 +63,43 @@ func ParseAuthenticatorData(raw []byte) (*ParsedAuthData, error) {
 	return &out, nil
 }
 
-// VerifyClientData validates type == "webauthn.get", exact base64url challenge match,
-// and exact origin match inside clientDataJSON without pulling in heavy reflection JSON.
+type parsedClientData struct {
+	typ            string
+	hasType        bool
+	challenge      string
+	hasChallenge   bool
+	origin         string
+	hasOrigin      bool
+	crossOrigin    bool
+	hasCrossOrigin bool
+}
+
+// VerifyClientData strictly parses top-level clientDataJSON fields, rejects duplicate keys,
+// rejects crossOrigin:true (W3C WebAuthn §7.2 iframe/clickjacking protection), and validates
+// type == "webauthn.get", exact base64url challenge match, and exact origin match.
 func VerifyClientData(clientDataJSON []byte, expectedChallenge []byte, expectedOrigin string) error {
-	s := string(clientDataJSON)
-	if len(s) < 20 || s[0] != '{' || s[len(s)-1] != '}' {
-		return errors.New("malformed clientDataJSON envelope")
+	cd, err := parseClientDataObject(string(clientDataJSON))
+	if err != nil {
+		return err
 	}
 
-	// 1. Verify "type":"webauthn.get"
-	typ, ok := extractJSONStringField(s, "type")
-	if !ok || typ != "webauthn.get" {
+	if !cd.hasType || cd.typ != "webauthn.get" {
 		return errors.New("clientDataJSON type must be webauthn.get")
 	}
 
-	// 2. Verify "challenge":"<base64url-nopad(expectedChallenge)>"
 	wantChallenge := base64.RawURLEncoding.EncodeToString(expectedChallenge)
-	gotChallenge, ok := extractJSONStringField(s, "challenge")
-	if !ok || gotChallenge != wantChallenge {
+	if !cd.hasChallenge || cd.challenge != wantChallenge {
 		return errors.New("clientDataJSON challenge mismatch")
 	}
 
-	// 3. Verify "origin" if specified
 	if expectedOrigin != "" {
-		gotOrigin, ok := extractJSONStringField(s, "origin")
-		if !ok || gotOrigin != expectedOrigin {
+		if !cd.hasOrigin || cd.origin != expectedOrigin {
 			return errors.New("clientDataJSON origin mismatch")
 		}
+	}
+
+	if cd.hasCrossOrigin && cd.crossOrigin {
+		return errors.New("clientDataJSON crossOrigin assertions are forbidden")
 	}
 	return nil
 }
@@ -104,6 +115,8 @@ func ComputeSigningDigest(authenticatorData, clientDataJSON []byte) [32]byte {
 }
 
 // VerifyP256Assertion verifies a full WebAuthn ES256 (NIST P-256) assertion.
+// Hardware authenticators (Apple Secure Enclave, Windows TPM, Android Keystore) may emit
+// either high-S or low-S DER signatures; replay is prevented at the vault layer via account nonce.
 // If comb != nil, uses the fast 64-doubling CombTable; otherwise falls back to stateless p256.VerifyDER.
 func VerifyP256Assertion(
 	qx, qy []byte,
@@ -183,33 +196,277 @@ func checkAssertionBindings(assertion Assertion, opts VerifyOptions) (*ParsedAut
 	return authData, nil
 }
 
-// extractJSONStringField extracts the value of a top-level JSON string field `"key":"value"`.
-func extractJSONStringField(jsonStr, key string) (string, bool) {
-	needle := `"` + key + `":`
-	idx := strings.Index(jsonStr, needle)
-	if idx < 0 {
-		return "", false
+// --- Strict Top-Level JSON Object Scanner (RFC 8259 subset for clientDataJSON) ---
+
+func skipWS(s string, i int) int {
+	for i < len(s) && (s[i] == ' ' || s[i] == '\t' || s[i] == '\n' || s[i] == '\r') {
+		i++
 	}
-	rest := strings.TrimSpace(jsonStr[idx+len(needle):])
-	if len(rest) == 0 || rest[0] != '"' {
-		return "", false
+	return i
+}
+
+func parseJSONString(s string, i int) (string, int, error) {
+	if i >= len(s) || s[i] != '"' {
+		return "", i, errors.New("expected JSON string")
 	}
-	rest = rest[1:]
+	i++
 	var b strings.Builder
-	for i := 0; i < len(rest); i++ {
-		c := rest[i]
+	for i < len(s) {
+		c := s[i]
+		if c == '"' {
+			return b.String(), i + 1, nil
+		}
+		if c < 0x20 {
+			return "", i, errors.New("unescaped control character in JSON string")
+		}
 		if c == '\\' {
-			if i+1 >= len(rest) {
-				return "", false
+			i++
+			if i >= len(s) {
+				return "", i, errors.New("unterminated JSON escape")
+			}
+			switch s[i] {
+			case '"', '\\', '/':
+				b.WriteByte(s[i])
+			case 'b':
+				b.WriteByte('\b')
+			case 'f':
+				b.WriteByte('\f')
+			case 'n':
+				b.WriteByte('\n')
+			case 'r':
+				b.WriteByte('\r')
+			case 't':
+				b.WriteByte('\t')
+			case 'u':
+				// Reject \uXXXX escapes in WebAuthn clientDataJSON security fields to prevent
+				// encoding ambiguity or surrogate-pair spoofing.
+				if i+4 >= len(s) {
+					return "", i, errors.New("truncated unicode escape")
+				}
+				return "", i, errors.New("unicode escapes not permitted in clientDataJSON")
+			default:
+				return "", i, errors.New("invalid JSON escape sequence")
 			}
 			i++
-			b.WriteByte(rest[i])
 			continue
 		}
-		if c == '"' {
-			return b.String(), true
-		}
 		b.WriteByte(c)
+		i++
 	}
-	return "", false
+	return "", i, errors.New("unterminated JSON string")
+}
+
+func skipJSONValue(s string, i int, depth int) (int, error) {
+	if depth > 8 {
+		return i, errors.New("JSON nesting too deep")
+	}
+	i = skipWS(s, i)
+	if i >= len(s) {
+		return i, errors.New("unexpected end of JSON value")
+	}
+	switch s[i] {
+	case '"':
+		_, next, err := parseJSONString(s, i)
+		return next, err
+	case '{':
+		i = skipWS(s, i+1)
+		if i < len(s) && s[i] == '}' {
+			return i + 1, nil
+		}
+		for {
+			_, next, err := parseJSONString(s, i)
+			if err != nil {
+				return i, err
+			}
+			i = skipWS(s, next)
+			if i >= len(s) || s[i] != ':' {
+				return i, errors.New("expected ':' in nested object")
+			}
+			i, err = skipJSONValue(s, i+1, depth+1)
+			if err != nil {
+				return i, err
+			}
+			i = skipWS(s, i)
+			if i >= len(s) {
+				return i, errors.New("unterminated nested object")
+			}
+			if s[i] == '}' {
+				return i + 1, nil
+			}
+			if s[i] != ',' {
+				return i, errors.New("expected ',' or '}' in nested object")
+			}
+			i = skipWS(s, i+1)
+		}
+	case '[':
+		i = skipWS(s, i+1)
+		if i < len(s) && s[i] == ']' {
+			return i + 1, nil
+		}
+		for {
+			var err error
+			i, err = skipJSONValue(s, i, depth+1)
+			if err != nil {
+				return i, err
+			}
+			i = skipWS(s, i)
+			if i >= len(s) {
+				return i, errors.New("unterminated array")
+			}
+			if s[i] == ']' {
+				return i + 1, nil
+			}
+			if s[i] != ',' {
+				return i, errors.New("expected ',' or ']' in array")
+			}
+			i = skipWS(s, i+1)
+		}
+	case 't':
+		if i+4 <= len(s) && s[i:i+4] == "true" {
+			return i + 4, nil
+		}
+		return i, errors.New("invalid literal")
+	case 'f':
+		if i+5 <= len(s) && s[i:i+5] == "false" {
+			return i + 5, nil
+		}
+		return i, errors.New("invalid literal")
+	case 'n':
+		if i+4 <= len(s) && s[i:i+4] == "null" {
+			return i + 4, nil
+		}
+		return i, errors.New("invalid literal")
+	default:
+		// Number
+		start := i
+		if s[i] == '-' {
+			i++
+		}
+		digits := 0
+		for i < len(s) && s[i] >= '0' && s[i] <= '9' {
+			i++
+			digits++
+		}
+		if digits == 0 {
+			return start, errors.New("invalid JSON value")
+		}
+		if i < len(s) && s[i] == '.' {
+			i++
+			frac := 0
+			for i < len(s) && s[i] >= '0' && s[i] <= '9' {
+				i++
+				frac++
+			}
+			if frac == 0 {
+				return i, errors.New("invalid JSON number")
+			}
+		}
+		if i < len(s) && (s[i] == 'e' || s[i] == 'E') {
+			i++
+			if i < len(s) && (s[i] == '+' || s[i] == '-') {
+				i++
+			}
+			exp := 0
+			for i < len(s) && s[i] >= '0' && s[i] <= '9' {
+				i++
+				exp++
+			}
+			if exp == 0 {
+				return i, errors.New("invalid JSON exponent")
+			}
+		}
+		return i, nil
+	}
+}
+
+func parseClientDataObject(s string) (*parsedClientData, error) {
+	i := skipWS(s, 0)
+	if i >= len(s) || s[i] != '{' {
+		return nil, errors.New("malformed clientDataJSON envelope")
+	}
+	i = skipWS(s, i+1)
+	if i >= len(s) || s[i] == '}' {
+		return nil, errors.New("empty clientDataJSON")
+	}
+
+	out := &parsedClientData{}
+	seen := make(map[string]bool)
+
+	for {
+		key, next, err := parseJSONString(s, i)
+		if err != nil {
+			return nil, errors.New("invalid clientDataJSON key: " + err.Error())
+		}
+		if seen[key] {
+			return nil, errors.New("duplicate key in clientDataJSON: " + key)
+		}
+		seen[key] = true
+
+		i = skipWS(s, next)
+		if i >= len(s) || s[i] != ':' {
+			return nil, errors.New("expected ':' after key in clientDataJSON")
+		}
+		i = skipWS(s, i+1)
+
+		switch key {
+		case "type":
+			val, vnext, err := parseJSONString(s, i)
+			if err != nil {
+				return nil, errors.New("clientDataJSON type must be string")
+			}
+			out.typ = val
+			out.hasType = true
+			i = vnext
+		case "challenge":
+			val, vnext, err := parseJSONString(s, i)
+			if err != nil {
+				return nil, errors.New("clientDataJSON challenge must be string")
+			}
+			out.challenge = val
+			out.hasChallenge = true
+			i = vnext
+		case "origin":
+			val, vnext, err := parseJSONString(s, i)
+			if err != nil {
+				return nil, errors.New("clientDataJSON origin must be string")
+			}
+			out.origin = val
+			out.hasOrigin = true
+			i = vnext
+		case "crossOrigin":
+			if i+4 <= len(s) && s[i:i+4] == "true" {
+				out.crossOrigin = true
+				out.hasCrossOrigin = true
+				i += 4
+			} else if i+5 <= len(s) && s[i:i+5] == "false" {
+				out.crossOrigin = false
+				out.hasCrossOrigin = true
+				i += 5
+			} else {
+				return nil, errors.New("clientDataJSON crossOrigin must be boolean")
+			}
+		default:
+			vnext, err := skipJSONValue(s, i, 1)
+			if err != nil {
+				return nil, errors.New("invalid clientDataJSON field: " + err.Error())
+			}
+			i = vnext
+		}
+
+		i = skipWS(s, i)
+		if i >= len(s) {
+			return nil, errors.New("unterminated clientDataJSON object")
+		}
+		if s[i] == '}' {
+			i = skipWS(s, i+1)
+			if i != len(s) {
+				return nil, errors.New("trailing garbage in clientDataJSON")
+			}
+			return out, nil
+		}
+		if s[i] != ',' {
+			return nil, errors.New("expected ',' or '}' in clientDataJSON")
+		}
+		i = skipWS(s, i+1)
+	}
 }

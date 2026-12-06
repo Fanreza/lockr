@@ -95,7 +95,7 @@ func VerifyWithComb(tbl *CombTable, digest, rBytes, sBytes []byte) bool {
 		return false
 	}
 	if u256Cmp(z, nLimbs) >= 0 {
-		z = scalarMulModN(z, u256{1, 0, 0, 0})
+		z = subRaw(z, nLimbs)
 	}
 
 	w, ok := scalarInvModN(s)
@@ -156,4 +156,13 @@ func VerifyLowSWithComb(tbl *CombTable, digest, rBytes, sBytes []byte) bool {
 		return false
 	}
 	return VerifyWithComb(tbl, digest, rBytes, sBytes)
+}
+
+// VerifyDERLowSWithComb verifies a WebAuthn DER signature with CombTable and enforces canonical low-S.
+func VerifyDERLowSWithComb(tbl *CombTable, digest, derSig []byte) bool {
+	r, s, ok := ParseDERSignature(derSig)
+	if !ok {
+		return false
+	}
+	return VerifyLowSWithComb(tbl, digest, r, s)
 }

@@ -1,14 +1,19 @@
 #!/usr/bin/env node
 import readline from "node:readline";
 import { pathToFileURL } from "node:url";
-import { SignetClient } from "../sdk/index.mjs";
+import { SignetClient, buildGnokeyCallArgs } from "../sdk/index.mjs";
 
 const client = new SignetClient();
 
 export const TOOLS = [
   {
     name: "signet_get_stats",
-    description: "Fetch live Signet Passkey Smart Account protocol stats from Gno.land onyx-1.",
+    description: "Fetch live Signet v2 Passkey Smart Account protocol stats from Gno.land onyx-1.",
+    inputSchema: { type: "object", properties: {} },
+  },
+  {
+    name: "signet_get_domain_prefix",
+    description: "Fetch the active chain-ID + realm-path domain separation prefix for Signet v2 challenges.",
     inputSchema: { type: "object", properties: {} },
   },
   {
@@ -18,7 +23,7 @@ export const TOOLS = [
   },
   {
     name: "signet_get_account",
-    description: "Inspect a Passkey Smart Account's curve, balance, nonce, signCount, guardians, and audit log.",
+    description: "Inspect a Passkey Smart Account's curve, balance, nonce, signCount, guardians, sessions, and audit log.",
     inputSchema: {
       type: "object",
       properties: { accountId: { type: "string" } },
@@ -27,7 +32,7 @@ export const TOOLS = [
   },
   {
     name: "signet_compute_challenge",
-    description: "Compute the deterministic 32-byte SHA-256 WebAuthn challenge for a Passkey transfer.",
+    description: "Compute the deterministic domain-separated 32-byte SHA-256 WebAuthn challenge for a Passkey transfer.",
     inputSchema: {
       type: "object",
       properties: {
@@ -40,8 +45,22 @@ export const TOOLS = [
     },
   },
   {
+    name: "signet_build_relayer_tx",
+    description: "Build a ready-to-broadcast gnokey relayer command for any Signet v2 vault function.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        func: { type: "string" },
+        args: { type: "array", items: { type: "string" } },
+        send: { type: "string" },
+        keyName: { type: "string" },
+      },
+      required: ["func"],
+    },
+  },
+  {
     name: "signet_render_vault",
-    description: "Fetch native gnoweb Markdown rendering of Signet vault or a specific Passkey account.",
+    description: "Fetch native gnoweb Markdown rendering of Signet v2 vault or a specific Passkey account.",
     inputSchema: {
       type: "object",
       properties: { path: { type: "string" } },
@@ -58,7 +77,7 @@ export async function handleRpcMessage(msg) {
       result: {
         protocolVersion: "2024-11-05",
         capabilities: { tools: {} },
-        serverInfo: { name: "signet-mcp", version: "1.0.0" },
+        serverInfo: { name: "signet-mcp", version: "2.0.0" },
       },
     };
   }
@@ -69,11 +88,20 @@ export async function handleRpcMessage(msg) {
     const { name, arguments: a = {} } = params || {};
     let data;
     if (name === "signet_get_stats") data = await client.getStats();
+    else if (name === "signet_get_domain_prefix") data = { domainPrefix: await client.getDomainPrefix() };
     else if (name === "signet_list_accounts") data = await client.listAccounts();
     else if (name === "signet_get_account") data = await client.getAccount(a.accountId);
     else if (name === "signet_compute_challenge")
       data = { challengeHex: await client.computeTransferChallenge(a.accountId, a.toAddr, a.amountUgnot, a.memo || "") };
-    else if (name === "signet_render_vault") data = { markdown: await client.renderVault(a.path || "") };
+    else if (name === "signet_build_relayer_tx") {
+      const cliArgs = buildGnokeyCallArgs({
+        func: a.func,
+        args: a.args || [],
+        send: a.send || "",
+        keyName: a.keyName || "relayer",
+      });
+      data = { command: "gnokey " + cliArgs.join(" "), args: cliArgs };
+    } else if (name === "signet_render_vault") data = { markdown: await client.renderVault(a.path || "") };
     else throw new Error(`Unknown tool: ${name}`);
 
     return {

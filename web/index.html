@@ -462,7 +462,10 @@
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/><path d="M14 13.12c0 2.38 0 6.38-1 8.88"/><path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"/><path d="M2 12a10 10 0 0 1 18-6"/><path d="M2 16h.01"/><path d="M21.8 16c.2-2 .131-5.354 0-6"/><path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2"/><path d="M8.65 22c.21-.66.45-1.32.57-2"/><path d="M9 6.8a6 6 0 0 1 9 5.2v2"/></svg>
               Generate Hardware Passkey
             </button>
-            <div class="console" id="create-out">Invokes navigator.credentials.create() with COSE alg -7 (NIST P-256) and extracts the 65-byte uncompressed public key.</div>
+            <button type="button" class="btn-primary" id="btn-broadcast-create" style="display:none;background:#1A2220;color:var(--mint);border:1px solid var(--mint-line);">
+              Register Account Live on onyx-1 (via Adena)
+            </button>
+            <div class="console" id="create-out">Invokes navigator.credentials.create() with COSE alg -7 (NIST P-256), extracts the 65-byte uncompressed public key, and prepares a live onyx-1 CreateAccount tx.</div>
           </div>
 
           <div class="pane" id="pane-sign">
@@ -473,13 +476,16 @@
               </div>
               <div class="field">
                 <label for="amt-ugnot">Amount (ugnot)</label>
-                <input id="amt-ugnot" value="1000000" />
+                <input id="amt-ugnot" value="250000" />
               </div>
             </div>
             <button type="button" class="btn-primary" id="btn-sign">
-              Sign Transfer Assertion
+              Sign Transfer Assertion (Live Nonce)
             </button>
-            <div class="console" id="sign-out">Generate a Passkey first, then sign a deterministic SHA-256 transfer challenge with TouchID or Windows Hello.</div>
+            <button type="button" class="btn-primary" id="btn-broadcast-transfer" style="display:none;background:#1A2220;color:var(--mint);border:1px solid var(--mint-line);">
+              Broadcast ExecuteTransfer Live to onyx-1 (via Adena)
+            </button>
+            <div class="console" id="sign-out">Fetches live domainPrefix and account nonce from onyx-1, signs a domain-separated SHA-256 challenge via TouchID / Windows Hello, and broadcasts to onyx-1.</div>
           </div>
         </div>
       </div>
@@ -515,10 +521,10 @@
         </div>
         <div class="bench-row best">
           <div class="bench-top">
-            <span>4. 4-Chunk Comb Precomputation (64 Doublings · Live onyx-1 Tx)</span>
-            <span class="bench-val">497,815,542 gas (6.5x faster · &lt;5% block)</span>
+            <span>4. 4-Chunk Comb Precomputation (64 Doublings · Live onyx-1 v2 Tx)</span>
+            <span class="bench-val">479,776,351 gas (6.8x faster · &lt;4.8% block)</span>
           </div>
-          <div class="bar-track"><div class="bar-fill" style="width: 19%"></div></div>
+          <div class="bar-track"><div class="bar-fill" style="width: 18%"></div></div>
         </div>
       </div>
     </section>
@@ -533,39 +539,49 @@
         <div class="card" id="live-accounts">Loading live Passkey accounts...</div>
         <div class="card" style="display:grid;gap:10px;align-content:start;">
           <div style="font-family:var(--display);font-size:18px;font-weight:700;margin-bottom:4px;">Verified On-Chain Modules</div>
-          <a class="proof-link" href="https://onyx.testnets.gno.land/p/g1ww8skjy9zvn6wg4pcky8r6pktk3jmhw8xw0u38/signet/p256" target="_blank" rel="noreferrer">
-            <strong>p/signet/p256</strong>
-            <span>Block 1660412 ↗</span>
+          <a class="proof-link" href="https://onyx.testnets.gno.land/p/g1ww8skjy9zvn6wg4pcky8r6pktk3jmhw8xw0u38/signet/v2/p256" target="_blank" rel="noreferrer">
+            <strong>p/signet/v2/p256</strong>
+            <span>Block 1660810 ↗</span>
           </a>
-          <a class="proof-link" href="https://onyx.testnets.gno.land/p/g1ww8skjy9zvn6wg4pcky8r6pktk3jmhw8xw0u38/signet/webauthn" target="_blank" rel="noreferrer">
-            <strong>p/signet/webauthn</strong>
-            <span>Block 1660414 ↗</span>
+          <a class="proof-link" href="https://onyx.testnets.gno.land/p/g1ww8skjy9zvn6wg4pcky8r6pktk3jmhw8xw0u38/signet/v2/webauthn" target="_blank" rel="noreferrer">
+            <strong>p/signet/v2/webauthn</strong>
+            <span>Block 1660811 ↗</span>
           </a>
-          <a class="proof-link" href="https://onyx.testnets.gno.land/r/g1ww8skjy9zvn6wg4pcky8r6pktk3jmhw8xw0u38/signet/vault" target="_blank" rel="noreferrer">
-            <strong>r/signet/vault</strong>
-            <span>Block 1660417 ↗</span>
+          <a class="proof-link" href="https://onyx.testnets.gno.land/r/g1ww8skjy9zvn6wg4pcky8r6pktk3jmhw8xw0u38/signet/v2/vault" target="_blank" rel="noreferrer">
+            <strong>r/signet/v2/vault</strong>
+            <span>Block 1660812 ↗</span>
           </a>
-          <a class="proof-link" href="https://onyx.testnets.gno.land/r/g1ww8skjy9zvn6wg4pcky8r6pktk3jmhw8xw0u38/signet/vault:alice" target="_blank" rel="noreferrer">
-            <strong>Live ES256 Transfer Proof</strong>
-            <span>Block 1660465 ↗</span>
+          <a class="proof-link" href="https://onyx.testnets.gno.land/r/g1ww8skjy9zvn6wg4pcky8r6pktk3jmhw8xw0u38/signet/v2/vault:alice" target="_blank" rel="noreferrer">
+            <strong>Live ES256 Proofs (10 Txs)</strong>
+            <span>Block 1660834 ↗</span>
           </a>
         </div>
       </div>
     </section>
 
     <footer>
-      <span>Signet · Pure-Gno secp256r1 &amp; WebAuthn Protocol</span>
-      <span>gno.land/r/g1ww8skjy9zvn6wg4pcky8r6pktk3jmhw8xw0u38/signet/vault</span>
+      <span>Signet v2 · Pure-Gno secp256r1 &amp; WebAuthn Protocol</span>
+      <span>gno.land/r/g1ww8skjy9zvn6wg4pcky8r6pktk3jmhw8xw0u38/signet/v2/vault</span>
     </footer>
   </main>
 
   <script>
     const RPC = "https://rpc.latest.testnets.gno.land";
-    const VAULT = "gno.land/r/g1ww8skjy9zvn6wg4pcky8r6pktk3jmhw8xw0u38/signet/vault";
+    const VAULT = "gno.land/r/g1ww8skjy9zvn6wg4pcky8r6pktk3jmhw8xw0u38/signet/v2/vault";
     let createdCredId = null;
+    let createdPubHex = null;
+    let lastAssertionPayload = null;
+    let liveDomainPrefix = `signet:v2:onyx-1:${VAULT}:`;
 
     const toHex = (buf) => Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
     const strToHex = (s) => toHex(new TextEncoder().encode(s));
+
+    function el(tag, className, text) {
+      const node = document.createElement(tag);
+      if (className) node.className = className;
+      if (text !== undefined) node.textContent = String(text);
+      return node;
+    }
 
     // Tab switcher
     document.querySelectorAll(".tab").forEach((btn) => {
@@ -589,45 +605,98 @@
 
     async function loadLive() {
       try {
-        const [statsRaw, acctsRaw] = await Promise.all([
+        const [statsRaw, acctsRaw, domRaw] = await Promise.all([
           qeval("GetStatsJSON()"),
-          qeval("ListAccountsJSON()")
+          qeval("ListAccountsJSON()"),
+          qeval("GetDomainPrefix()")
         ]);
         const stats = JSON.parse(statsRaw);
         const accts = JSON.parse(acctsRaw);
+        if (domRaw && domRaw.startsWith("signet:v2:")) {
+          liveDomainPrefix = domRaw;
+        }
         document.getElementById("st-accts").textContent = stats.accounts;
         document.getElementById("st-txs").textContent = stats.transactions;
         document.getElementById("rpc-status").textContent = "Live on onyx-1 · synced";
 
         const container = document.getElementById("live-accounts");
-        container.innerHTML = accts.map(a => `
-          <div class="acct-head">
-            <div class="acct-name">${a.id}</div>
-            <div class="acct-alg">${a.algName}</div>
-          </div>
-          <div class="kv-grid">
-            <div class="kv"><div class="k">Balance</div><div class="v">${a.balanceUgnot / 1e6} GNOT</div></div>
-            <div class="kv"><div class="k">Nonce</div><div class="v">${a.nonce}</div></div>
-            <div class="kv"><div class="k">SignCount</div><div class="v">${a.lastSignCount}</div></div>
-          </div>
-          <div class="pubkey-box">P-256 PubKey: ${a.pubKeyHex}</div>
-          <div class="audit-list">
-            ${(a.audit || []).map(e => `
-              <div class="audit-row">
-                <div><code>${e.action}</code> · ${e.detail}</div>
-                <span style="font-family:var(--mono);color:var(--muted)">#${e.height}</span>
-              </div>
-            `).join("")}
-          </div>
-        `).join("");
+        container.replaceChildren();
+        accts.forEach((a, idx) => {
+          const wrap = el("div");
+          if (idx > 0) {
+            wrap.style.marginTop = "20px";
+            wrap.style.paddingTop = "18px";
+            wrap.style.borderTop = "1px solid var(--border)";
+          }
+          const head = el("div", "acct-head");
+          head.appendChild(el("div", "acct-name", a.id));
+          head.appendChild(el("div", "acct-alg", a.algName));
+          wrap.appendChild(head);
+
+          const kvGrid = el("div", "kv-grid");
+          const kvs = [
+            ["Balance", `${a.balanceUgnot / 1e6} GNOT`],
+            ["Nonce", a.nonce],
+            ["SignCount", a.lastSignCount]
+          ];
+          kvs.forEach(([k, v]) => {
+            const tile = el("div", "kv");
+            tile.appendChild(el("div", "k", k));
+            tile.appendChild(el("div", "v", v));
+            kvGrid.appendChild(tile);
+          });
+          wrap.appendChild(kvGrid);
+
+          wrap.appendChild(el("div", "pubkey-box", `PubKey (${a.alg === -7 ? "P-256" : "Ed25519"}): ${a.pubKeyHex}`));
+
+          const auditList = el("div", "audit-list");
+          (a.audit || []).slice(0, 6).forEach((e) => {
+            const row = el("div", "audit-row");
+            const left = el("div");
+            left.appendChild(el("code", "", e.action));
+            left.appendChild(document.createTextNode(` · ${e.detail}`));
+            const right = el("span", "", `#${e.height}`);
+            right.style.fontFamily = "var(--mono)";
+            right.style.color = "var(--muted)";
+            row.appendChild(left);
+            row.appendChild(right);
+            auditList.appendChild(row);
+          });
+          wrap.appendChild(auditList);
+          container.appendChild(wrap);
+        });
       } catch (err) {
         document.getElementById("rpc-status").textContent = "RPC error";
         document.getElementById("live-accounts").textContent = err.message;
       }
     }
 
+    async function adenaCall(func, args, send = "", gasWanted = 900000000) {
+      if (!window.adena) {
+        throw new Error("Adena Wallet extension not detected. Install Adena or use the printed gnokey relayer command.");
+      }
+      await window.adena.AddEstablish("Signet");
+      const acc = await window.adena.GetAccount();
+      const caller = acc?.data?.address;
+      if (!caller) throw new Error("Unlock Adena Wallet first.");
+      const res = await window.adena.DoContract({
+        messages: [{
+          type: "/vm.m_call",
+          value: { caller, send, pkg_path: VAULT, func, args: args.map(String) }
+        }],
+        gasFee: 1000000,
+        gasWanted,
+        memo: "Signet v2 WebAuthn"
+      });
+      if (res?.status !== "success") {
+        throw new Error(res?.message || "Transaction rejected or failed");
+      }
+      return res?.data?.hash || "submitted";
+    }
+
     document.getElementById("btn-create").addEventListener("click", async () => {
       const out = document.getElementById("create-out");
+      const bBtn = document.getElementById("btn-broadcast-create");
       try {
         const id = document.getElementById("acct-id").value.trim() || "judge_enclave";
         const challenge = crypto.getRandomValues(new Uint8Array(32));
@@ -643,19 +712,35 @@
         });
         createdCredId = cred.rawId;
         const rawUncomp = new Uint8Array(cred.response.getPublicKey()).slice(-65);
-        const pubHex = toHex(rawUncomp);
+        createdPubHex = toHex(rawUncomp);
+        bBtn.style.display = "inline-flex";
         out.textContent =
           `✓ Hardware P-256 Key Generated\n` +
           `RP ID  : ${location.hostname}\n` +
           `Origin : ${location.origin}\n` +
-          `PubKey : ${pubHex}`;
+          `PubKey : ${createdPubHex}\n` +
+          `Ready to broadcast CreateAccount("${id}") on onyx-1.`;
       } catch (err) {
         out.textContent = "WebAuthn: " + err.message;
       }
     });
 
+    document.getElementById("btn-broadcast-create").addEventListener("click", async () => {
+      const out = document.getElementById("create-out");
+      try {
+        const id = document.getElementById("acct-id").value.trim() || "judge_enclave";
+        out.textContent = "Requesting Adena signature for CreateAccount (0.5 GNOT initial deposit)...";
+        const hash = await adenaCall("CreateAccount", [id, location.hostname, location.origin, "-7", createdPubHex, "true"], "500000ugnot", 900000000);
+        out.textContent = `✓ Registered Live on onyx-1!\nAccount: ${id}\nTxHash : ${hash}`;
+        await loadLive();
+      } catch (err) {
+        out.textContent = "Broadcast: " + err.message;
+      }
+    });
+
     document.getElementById("btn-sign").addEventListener("click", async () => {
       const out = document.getElementById("sign-out");
+      const bBtn = document.getElementById("btn-broadcast-transfer");
       if (!createdCredId) {
         out.textContent = "Generate a hardware Passkey in the first tab first.";
         return;
@@ -664,7 +749,16 @@
         const id = document.getElementById("acct-id").value.trim() || "judge_enclave";
         const to = document.getElementById("to-addr").value.trim();
         const amt = document.getElementById("amt-ugnot").value.trim();
-        const msg = `signet:v1:transfer:${id}:0:${to}:${amt}:web-demo`;
+
+        // Fetch live account nonce from onyx-1 (falls back to 0 if not yet registered)
+        let nonce = 0;
+        try {
+          const acctRaw = await qeval(`GetAccountJSON(${JSON.stringify(id)})`);
+          const acctObj = JSON.parse(acctRaw);
+          if (acctObj && typeof acctObj.nonce === "number") nonce = acctObj.nonce;
+        } catch {}
+
+        const msg = `${liveDomainPrefix}transfer:${id}:${nonce}:${to}:${amt}:web-demo`;
         const chBuf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(msg));
         const assertion = await navigator.credentials.get({
           publicKey: {
@@ -675,13 +769,34 @@
             timeout: 60000
           }
         });
+        const adHex = toHex(assertion.response.authenticatorData);
+        const cdStr = new TextDecoder().decode(assertion.response.clientDataJSON);
+        const sigHex = toHex(assertion.response.signature);
+        lastAssertionPayload = { id, to, amt, memo: "web-demo", adHex, cdStr, sigHex };
+        bBtn.style.display = "inline-flex";
+
         out.textContent =
-          `✓ Hardware ES256 Assertion Signed\n` +
+          `✓ Hardware ES256 Assertion Signed (Live Nonce: ${nonce})\n` +
+          `Domain    : ${liveDomainPrefix}\n` +
           `Challenge : ${toHex(chBuf)}\n` +
-          `AuthData  : ${toHex(assertion.response.authenticatorData)}\n` +
-          `DER Sig   : ${toHex(assertion.response.signature)}`;
+          `AuthData  : ${adHex}\n` +
+          `DER Sig   : ${sigHex}`;
       } catch (err) {
         out.textContent = "Signing error: " + err.message;
+      }
+    });
+
+    document.getElementById("btn-broadcast-transfer").addEventListener("click", async () => {
+      const out = document.getElementById("sign-out");
+      if (!lastAssertionPayload) return;
+      try {
+        const p = lastAssertionPayload;
+        out.textContent = "Broadcasting hardware ES256 assertion to onyx-1...";
+        const hash = await adenaCall("ExecuteTransfer", [p.id, p.to, p.amt, p.memo, p.adHex, p.cdStr, p.sigHex], "", 900000000);
+        out.textContent = `✓ Passkey Transfer Executed Live on onyx-1!\nAccount: ${p.id}\nAmount : ${p.amt} ugnot\nTxHash : ${hash}`;
+        await loadLive();
+      } catch (err) {
+        out.textContent = "Broadcast: " + err.message;
       }
     });
 

@@ -77,6 +77,7 @@ func accountJSON(a *Account) string {
 	b.WriteString(`,"txCount":` + strconv.FormatUint(a.TxCount, 10))
 	b.WriteString(`,"guardianCount":` + strconv.Itoa(len(a.Guardians)))
 	b.WriteString(`,"sessionCount":` + strconv.Itoa(len(a.SessionOrder)))
+	b.WriteString(`,"domainPrefix":"` + escJSON(domainPrefix()) + `"`)
 	b.WriteString(`,"audit":[`)
 	for i := len(a.Audit) - 1; i >= 0; i-- {
 		if i < len(a.Audit)-1 {

@@ -99,7 +99,7 @@ func Verify(qxBytes, qyBytes, digest, rBytes, sBytes []byte) bool {
 	}
 
 	if u256Cmp(z, nLimbs) >= 0 {
-		z = scalarMulModN(z, u256{1, 0, 0, 0})
+		z = subRaw(z, nLimbs)
 	}
 
 	w, ok := scalarInvModN(s)
@@ -114,19 +114,9 @@ func Verify(qxBytes, qyBytes, digest, rBytes, sBytes []byte) bool {
 		return false
 	}
 	if u256Cmp(rx, nLimbs) >= 0 {
-		var brw uint64
-		rx[0], brw = sub64(rx[0], nLimbs[0], 0)
-		rx[1], brw = sub64(rx[1], nLimbs[1], brw)
-		rx[2], brw = sub64(rx[2], nLimbs[2], brw)
-		rx[3], _ = sub64(rx[3], nLimbs[3], brw)
+		rx = subRaw(rx, nLimbs)
 	}
 	return rx == r
-}
-
-func sub64(x, y, borrow uint64) (uint64, uint64) {
-	diff := x - y - borrow
-	borrowOut := ((^x & y) | (^(x ^ y) & diff)) >> 63
-	return diff, borrowOut
 }
 
 // VerifyLowS enforces canonical low-S (s <= N/2) to prevent ECDSA signature malleability.
@@ -144,6 +134,15 @@ func VerifyDER(qxBytes, qyBytes, digest, derSig []byte) bool {
 		return false
 	}
 	return Verify(qxBytes, qyBytes, digest, r, s)
+}
+
+// VerifyDERLowS verifies an ASN.1 DER-encoded ECDSA P-256 signature and enforces canonical low-S.
+func VerifyDERLowS(qxBytes, qyBytes, digest, derSig []byte) bool {
+	r, s, ok := ParseDERSignature(derSig)
+	if !ok {
+		return false
+	}
+	return VerifyLowS(qxBytes, qyBytes, digest, r, s)
 }
 
 // ParseDERSignature strictly parses an ASN.1 DER ECDSA signature into 32-byte big-endian (r, s).

@@ -7,7 +7,7 @@ import (
 	"encoding/hex"
 	"testing"
 
-	"gno.land/p/g1ww8skjy9zvn6wg4pcky8r6pktk3jmhw8xw0u38/signet/p256"
+	"gno.land/p/g1ww8skjy9zvn6wg4pcky8r6pktk3jmhw8xw0u38/signet/v2/p256"
 )
 
 func buildAuthData(rpID string, flags byte, signCount uint32) []byte {
@@ -41,26 +41,65 @@ func TestParseAuthenticatorDataAndSignCount(t *testing.T) {
 	}
 }
 
-func TestVerifyClientDataValidAndAdversarial(t *testing.T) {
+func TestVerifyClientDataValidAndWithNestedTokenBinding(t *testing.T) {
 	ch := sha256.Sum256([]byte("tx-intent-nonce-1"))
-	good := buildClientData("webauthn.get", "https://signet.gno.land", ch[:])
+	chB64 := base64.RawURLEncoding.EncodeToString(ch[:])
+	good := []byte(`{"type":"webauthn.get","challenge":"` + chB64 + `","origin":"https://signet.gno.land","crossOrigin":false,"tokenBinding":{"status":"present","id":"abc"}}`)
 	if err := VerifyClientData(good, ch[:], "https://signet.gno.land"); err != nil {
-		t.Fatalf("valid clientDataJSON rejected: %v", err)
+		t.Fatalf("valid clientDataJSON with tokenBinding rejected: %v", err)
+	}
+}
+
+func TestVerifyClientDataRejectsCrossOriginTrue(t *testing.T) {
+	ch := sha256.Sum256([]byte("tx-intent-nonce-1"))
+	chB64 := base64.RawURLEncoding.EncodeToString(ch[:])
+	iframeAttack := []byte(`{"type":"webauthn.get","challenge":"` + chB64 + `","origin":"https://signet.gno.land","crossOrigin":true}`)
+	if err := VerifyClientData(iframeAttack, ch[:], "https://signet.gno.land"); err == nil {
+		t.Fatalf("crossOrigin:true assertion was accepted (iframe clickjacking vulnerability)")
+	}
+}
+
+func TestVerifyClientDataRejectsDuplicateAndNestedKeySpoofing(t *testing.T) {
+	ch := sha256.Sum256([]byte("tx-intent-nonce-1"))
+	chB64 := base64.RawURLEncoding.EncodeToString(ch[:])
+
+	// Duplicate top-level key
+	dupKey := []byte(`{"type":"webauthn.create","type":"webauthn.get","challenge":"` + chB64 + `","origin":"https://signet.gno.land","crossOrigin":false}`)
+	if err := VerifyClientData(dupKey, ch[:], "https://signet.gno.land"); err == nil {
+		t.Fatalf("duplicate key in clientDataJSON accepted")
 	}
 
-	// Wrong type (registration instead of assertion)
+	// Nested object key spoofing origin before real top-level origin
+	nestedSpoof := []byte(`{"extra":{"origin":"https://signet.gno.land"},"type":"webauthn.get","challenge":"` + chB64 + `","origin":"https://evil.com","crossOrigin":false}`)
+	if err := VerifyClientData(nestedSpoof, ch[:], "https://signet.gno.land"); err == nil {
+		t.Fatalf("nested object origin spoofing accepted")
+	}
+
+	// Trailing garbage
+	trailing := []byte(`{"type":"webauthn.get","challenge":"` + chB64 + `","origin":"https://signet.gno.land","crossOrigin":false}GARBAGE`)
+	if err := VerifyClientData(trailing, ch[:], "https://signet.gno.land"); err == nil {
+		t.Fatalf("trailing garbage accepted")
+	}
+
+	// Unicode escape smuggling
+	unicodeEsc := []byte(`{"type":"webauthn.\u0067et","challenge":"` + chB64 + `","origin":"https://signet.gno.land","crossOrigin":false}`)
+	if err := VerifyClientData(unicodeEsc, ch[:], "https://signet.gno.land"); err == nil {
+		t.Fatalf("unicode escape accepted")
+	}
+}
+
+func TestVerifyClientDataAdversarialFields(t *testing.T) {
+	ch := sha256.Sum256([]byte("tx-intent-nonce-1"))
+	good := buildClientData("webauthn.get", "https://signet.gno.land", ch[:])
+
 	badType := buildClientData("webauthn.create", "https://signet.gno.land", ch[:])
 	if err := VerifyClientData(badType, ch[:], "https://signet.gno.land"); err == nil {
 		t.Fatalf("wrong type accepted")
 	}
-
-	// Wrong challenge (replay/tamper)
 	otherCh := sha256.Sum256([]byte("tx-intent-nonce-2"))
 	if err := VerifyClientData(good, otherCh[:], "https://signet.gno.land"); err == nil {
 		t.Fatalf("wrong challenge accepted")
 	}
-
-	// Wrong origin (phishing domain)
 	if err := VerifyClientData(good, ch[:], "https://evil-phish.example"); err == nil {
 		t.Fatalf("wrong origin accepted")
 	}
@@ -75,7 +114,6 @@ func TestCheckAssertionBindingsRejectsPhishingAndMissingFlags(t *testing.T) {
 		RequireUV:         true,
 	}
 
-	// Valid bindings
 	good := Assertion{
 		AuthenticatorData: buildAuthData("signet.gno.land", FlagUserPresent|FlagUserVerified, 1),
 		ClientDataJSON:    buildClientData("webauthn.get", "https://signet.gno.land", ch[:]),
@@ -84,21 +122,18 @@ func TestCheckAssertionBindingsRejectsPhishingAndMissingFlags(t *testing.T) {
 		t.Fatalf("valid bindings rejected: %v", err)
 	}
 
-	// Phishing RP ID
 	badRP := good
 	badRP.AuthenticatorData = buildAuthData("evil.com", FlagUserPresent|FlagUserVerified, 1)
 	if _, err := checkAssertionBindings(badRP, opts); err == nil {
 		t.Fatalf("phishing RP ID accepted")
 	}
 
-	// Missing UP flag
 	noUP := good
 	noUP.AuthenticatorData = buildAuthData("signet.gno.land", FlagUserVerified, 1)
 	if _, err := checkAssertionBindings(noUP, opts); err == nil {
 		t.Fatalf("missing UP flag accepted")
 	}
 
-	// Missing UV flag when RequireUV=true
 	noUV := good
 	noUV.AuthenticatorData = buildAuthData("signet.gno.land", FlagUserPresent, 1)
 	if _, err := checkAssertionBindings(noUV, opts); err == nil {
@@ -136,7 +171,7 @@ func TestFullWebAuthnES256AndEd25519Assertions(t *testing.T) {
 		RequireUV:         true,
 	}
 
-	// 1. Real ES256 (NIST P-256) WebAuthn Assertion via CombTable
+	// 1. Real ES256 (NIST P-256) WebAuthn Assertion via CombTable AND stateless fallback
 	pk, ok := p256.ParseUncompressedPubKey(mustHex(t, "0455d27d9210f7d42f9d2dbda2556abd1b5e7581964f232258e5b097432dce27405e2bfaa8234dcff6be48466c09417a1049f012b9ccdad489c5ea84b7e6e383ee"))
 	if !ok {
 		t.Fatalf("failed to parse P-256 pubkey")
@@ -152,7 +187,25 @@ func TestFullWebAuthnES256AndEd25519Assertions(t *testing.T) {
 		Signature:         ecSig,
 	}, opts)
 	if err != nil || parsed.SignCount != 7 {
-		t.Fatalf("ES256 WebAuthn assertion failed: %v", err)
+		t.Fatalf("ES256 WebAuthn assertion (Comb) failed: %v", err)
+	}
+	if _, err := VerifyP256Assertion(pk.X, pk.Y, nil, Assertion{
+		AuthenticatorData: ad,
+		ClientDataJSON:    cd,
+		Signature:         ecSig,
+	}, opts); err != nil {
+		t.Fatalf("ES256 WebAuthn assertion (stateless) failed: %v", err)
+	}
+
+	// Tampered ES256 signature must fail
+	badEC := append([]byte(nil), ecSig...)
+	badEC[len(badEC)-1] ^= 0x01
+	if _, err := VerifyP256Assertion(pk.X, pk.Y, comb, Assertion{
+		AuthenticatorData: ad,
+		ClientDataJSON:    cd,
+		Signature:         badEC,
+	}, opts); err == nil {
+		t.Fatalf("tampered ES256 signature accepted")
 	}
 
 	// 2. Real EdDSA (Ed25519) WebAuthn Assertion via native crypto/ed25519
@@ -167,7 +220,13 @@ func TestFullWebAuthnES256AndEd25519Assertions(t *testing.T) {
 		t.Fatalf("Ed25519 WebAuthn assertion failed: %v", err)
 	}
 
-	// Tampered signature must fail
+	// Wrong key/sig length & tampered sig
+	if _, err := VerifyEd25519Assertion(edPub[:31], Assertion{AuthenticatorData: ad, ClientDataJSON: cd, Signature: edSig}, opts); err == nil {
+		t.Fatalf("short Ed25519 pubkey accepted")
+	}
+	if _, err := VerifyEd25519Assertion(edPub, Assertion{AuthenticatorData: ad, ClientDataJSON: cd, Signature: edSig[:63]}, opts); err == nil {
+		t.Fatalf("short Ed25519 sig accepted")
+	}
 	badSig := append([]byte(nil), edSig...)
 	badSig[0] ^= 0xff
 	if _, err := VerifyEd25519Assertion(edPub, Assertion{
