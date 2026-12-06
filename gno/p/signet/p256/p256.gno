@@ -198,7 +198,7 @@ type jPoint struct {
 	x, y, z u256
 }
 
-// doubleJacobian computes 2*P using only 8 native modexp squarings (0 extra muls!):
+// doubleJacobian computes 2*P using 10 native modexp squarings (8 direct + 2 inside quarter-square feMul):
 //   X2 = X^2, Y2 = Y^2, Y4 = (Y^2)^2, Z2 = Z^2, Z4 = (Z^2)^2
 //   M = 3*(X2 - Z4)
 //   S = 2*((X + Y2)^2 - X2 - Y4)

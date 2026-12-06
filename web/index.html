@@ -436,7 +436,7 @@
             <div class="metric-lbl">Verified Transfers</div>
           </div>
           <div class="metric">
-            <div class="metric-val">5.1x</div>
+            <div class="metric-val">5.37x</div>
             <div class="metric-lbl">Gas Reduction</div>
           </div>
         </div>
@@ -547,7 +547,7 @@
         </div>
         <div class="bench-row">
           <div class="bench-top">
-            <span>2. Native crypto/modexp Quarter-Square + 8-sq Doubling</span>
+            <span>2. Native crypto/modexp Quarter-Square + 10-sq Doubling</span>
             <span class="bench-val">1,331,359,339 gas (1.9x)</span>
           </div>
           <div class="bar-track"><div class="bar-fill" style="width: 52%"></div></div>
@@ -561,8 +561,8 @@
         </div>
         <div class="bench-row best">
           <div class="bench-top">
-            <span>4. 4-Chunk Comb Precomputation (64 Doublings · Live onyx-1 v3 Tx)</span>
-            <span class="bench-val">500,804,050 gas (5.14x faster · ~5.0% block)</span>
+            <span>4. 4-Chunk Comb Precomputation (64 Doublings · Live onyx-1 v4 Tx)</span>
+            <span class="bench-val">479,092,835 gas (5.37x faster · ~4.8% block)</span>
           </div>
           <div class="bar-track"><div class="bar-fill" style="width: 19%"></div></div>
         </div>
@@ -592,7 +592,7 @@
             <span>Block 1661163 ↗</span>
           </a>
           <a class="proof-link" href="https://onyx.testnets.gno.land/r/g1ww8skjy9zvn6wg4pcky8r6pktk3jmhw8xw0u38/signet/v4/vault:alice" target="_blank" rel="noreferrer">
-            <strong>Live ES256 Proofs (11 Txs)</strong>
+            <strong>Live ES256 Proofs (13 Txs)</strong>
             <span>onyx-1 live ↗</span>
           </a>
         </div>
@@ -608,11 +608,13 @@
   <script>
     const RPC = "https://rpc.latest.testnets.gno.land";
     const VAULT = "gno.land/r/g1ww8skjy9zvn6wg4pcky8r6pktk3jmhw8xw0u38/signet/v4/vault";
+    const P256_SPKI_PREFIX_HEX = "3059301306072a8648ce3d020106082a8648ce3d03010703420004";
     let createdCredId = null;
     let createdPubHex = null;
     let lastAssertionPayload = null;
     let lastBatchPayload = null;
     let lastSessionPayload = null;
+    let activeSessionKeyPair = null;
     let liveDomainPrefix = `signet:v4:onyx-1:${VAULT}:`;
 
     const utf8Decoder = new TextDecoder();
@@ -761,8 +763,11 @@
           }
         });
         createdCredId = cred.rawId;
-        const rawUncomp = new Uint8Array(cred.response.getPublicKey()).slice(-65);
-        createdPubHex = toHex(rawUncomp);
+        const spkiBytes = new Uint8Array(cred.response.getPublicKey());
+        if (spkiBytes.length !== 91 || toHex(spkiBytes.slice(0, 27)) !== P256_SPKI_PREFIX_HEX) {
+          throw new Error("Unexpected SPKI DER header (expected 91-byte NIST P-256 prime256v1 key)");
+        }
+        createdPubHex = toHex(spkiBytes.slice(26));
         bBtn.style.display = "inline-flex";
         const gnokeyCmd = `gnokey maketx call -pkgpath ${VAULT} -func CreateAccount -args=${id} -args=${location.hostname} -args=${location.origin} -args=-7 -args=${createdPubHex} -args=true -send 500000ugnot -gas-fee 1000000ugnot -gas-wanted 900000000 -broadcast -chainid onyx-1 -remote ${RPC} <key>`;
         out.textContent =
@@ -927,9 +932,11 @@
         const allowance = String(parseInt(document.getElementById("sess-cap").value.trim(), 10) || 500000);
         const maxPerTx = String(Math.floor(Number(allowance) / 2) || 250000);
         const expiry = "99999999";
-        // Generate ephemeral 32-byte Ed25519 session public key
-        const edKeyBytes = crypto.getRandomValues(new Uint8Array(32));
-        const edPubHex = toHex(edKeyBytes);
+        // Generate a real cryptographic Ed25519 keypair via WebCrypto and keep the privateKey for session signing
+        const kp = await crypto.subtle.generateKey({ name: "Ed25519" }, true, ["sign", "verify"]);
+        activeSessionKeyPair = kp;
+        const rawPub = new Uint8Array(await crypto.subtle.exportKey("raw", kp.publicKey));
+        const edPubHex = toHex(rawPub);
         const nonce = await fetchLiveNonce(id);
         const msg = `${liveDomainPrefix}add_session:${id}:${nonce}:${keyId}:${edPubHex}:${maxPerTx}:${allowance}:${expiry}`;
         const chBuf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(msg));

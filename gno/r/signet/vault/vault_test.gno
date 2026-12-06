@@ -12,11 +12,11 @@ var (
 	bobAddr     = address("g1akeqsvhucjt8gf5yupyzjxsjd29wv8fayng37c")
 	charlieAddr = address("g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5")
 
-	testECPub    = "0433df20bdab937843432cc401ceaa2f53b4aadbc8a45570d07f226d72224150bfe4ae8e8436c1cc6a74824064ebce6e441026876c21997e904c1e356647d4ac82"
-	testEC2Pub65 = "049c1c9e4bc3d40f2755905115f9aa0142b33373ae5f9c63d9b280cc710e4fb60e49f424ccdbb93fa2b83439f5a457d616680e3c231daa746e971e9b9f774578d0"
-	testEC2Pub64 = "9c1c9e4bc3d40f2755905115f9aa0142b33373ae5f9c63d9b280cc710e4fb60e49f424ccdbb93fa2b83439f5a457d616680e3c231daa746e971e9b9f774578d0"
-	testEdPub    = "a04625dd4d1f3e2521c7aebbb3787e0c962b0c55a1e7b9931fff7ce81435427c"
-	testSessPub  = "f5d5aaa5b19f28e4cd144ddc48e6a64178b6773a3d214f54c0f6831badf83a31"
+	testECPub    = "04fe8301101670e19699f167dee3f36a686a50b3ade57b6bfb11010220fa5f1385f9945efaca7cf2c9dde3bb472cfcc575ded5ec11b3a23f84f17f4f28fd5dcf24"
+	testEC2Pub65 = "04a60357eae51fb940639e43a408b375765e963e6f3bb06dceb833ce97fa826285a4a04273dd964bca7ec18f3ae87139e82f62df8f6a733b3fdc7ff23c831a720e"
+	testEC2Pub64 = "a60357eae51fb940639e43a408b375765e963e6f3bb06dceb833ce97fa826285a4a04273dd964bca7ec18f3ae87139e82f62df8f6a733b3fdc7ff23c831a720e"
+	testEdPub    = "76f46c0a3a83a2b88cb90651b06b42260b60cb83faa92123b92df754b53baf0b"
+	testSessPub  = "0590efddfd87a75df05e00fbb73ff4a799fb11b0856e985344fc43cec4b0cf85"
 )
 
 func vaultAddr() address {
@@ -73,7 +73,7 @@ func TestEndToEndES256LifecycleAndTimelockedRotation(cur realm, t *testing.T) {
 	ExecuteTransfer(cross(cur), "alice", bobAddr.String(), 1000000, "coffee",
 		"a1cf22a49174256e817e4674a3f524bef3dfbb8342a1ea588d40ba370673df790500000001",
 		`{"type":"webauthn.get","challenge":"KdbsFBP6JihfcLJDO8h3S3jc9e-YXZ_eytkp2ewI7Ss","origin":"https://signet.gno.land","crossOrigin":false}`,
-		"30450221009c0d869c08ed028b87746b489abde08e84125279557b3b2dae4681ec0c664e5b022058d37aaa17ab2a591fa34d01987b317e343c56acf96f99dedfaa8592f89061a1",
+		"3046022100d790136e2bd01591f4b8f52b4a72a43701407d10dd136fcad5908a98cc351568022100ae20eef73701ab23a9669f7031fd331b76936830b1106786b4cfdc02c196e0e0",
 	)
 	if b.GetCoin(bobAddr, DefaultDenom)-bobBefore != 1000000 {
 		t.Fatalf("Passkey transfer did not arrive")
@@ -90,7 +90,7 @@ func TestEndToEndES256LifecycleAndTimelockedRotation(cur realm, t *testing.T) {
 	ExecuteBatchTransfer(cross(cur), "alice", " "+bobAddr.String()+" , "+charlieAddr.String()+" ", " 200000 , 300000 ", "split",
 		"a1cf22a49174256e817e4674a3f524bef3dfbb8342a1ea588d40ba370673df790500000002",
 		`{"type":"webauthn.get","challenge":"qz3tgR8t2AXqNScYV0rSiaSnKtIJ_AqoXy4QjjSF_hY","origin":"https://signet.gno.land","crossOrigin":false}`,
-		"3045022100bb49e3ea2b08720bd198fab820f90dd2127452f33d71b27adf0d1227ceb3ae870220497a87c4d05a9d9aec57d96c1d1a6b913b135fabfc54eefab6958152b68aaada",
+		"3045022100f45e898d9ac6802ab6d260cf97ee99f2a3c185a8b19f22383604753e7d8242db022028f4756d6026039ee113cfe5739767d8b7f3e837460c554f75cceeb836d1f56c",
 	)
 	if b.GetCoin(bobAddr, DefaultDenom)-bobBefore != 1200000 || b.GetCoin(charlieAddr, DefaultDenom)-charlieBefore != 300000 {
 		t.Fatalf("Batch transfer balances mismatch")
@@ -99,21 +99,21 @@ func TestEndToEndES256LifecycleAndTimelockedRotation(cur realm, t *testing.T) {
 	// Add Session Key + Execute Session Transfer + Revoke Session Key
 	AddSessionKey(cross(cur), "alice", "agent1", testSessPub, 500000, 1000000, 999999,
 		"a1cf22a49174256e817e4674a3f524bef3dfbb8342a1ea588d40ba370673df790500000003",
-		`{"type":"webauthn.get","challenge":"YkOCHWsfhsT5L8ERW5gCbtl6pTqqN6tXKV9LoViHyFY","origin":"https://signet.gno.land","crossOrigin":false}`,
-		"3045022100ff319801bb474c6cc06bfa29faa59c8767789450ad68b61181a3c482c328cb6b02204ddbf515a11fc1e6589994c97593db847cd6faae1f83773c400c7c5d0f9c96e5",
+		`{"type":"webauthn.get","challenge":"y38T2ZznHBkzrUzW8Y-feXuLx52XK5GHMTGYYn6w-DU","origin":"https://signet.gno.land","crossOrigin":false}`,
+		"3044022031ca511f0068aaa2d7ace68f857a85cbbc4387f2e759bfeed037f454f951680a02202ce60a8761bcecdd9f7869aeac61e069f9b9473ab159bf74ccd2e4b24a9fa9ba",
 	)
-	ExecuteSessionTransfer(cross(cur), "alice", "agent1", bobAddr.String(), 250000, "api", "f88f8c8bbebf7b95f9ff71185f3ecd81c9fe8741b4b60581c3f0fe255bce901e90acb71365ebc85ea2b9b943beb68d66728ff4399167580fbc1e6e115b860f0f")
+	ExecuteSessionTransfer(cross(cur), "alice", "agent1", bobAddr.String(), 250000, "api", "6e947dfa68a4457277e2d3aeab9d63918a20b15e3ff3629662a663ebe5cd434a8b65cf471bedcdc546cd282741cdf0369880f91561497aaeac4f9dd4525c970e")
 	RevokeSessionKey(cross(cur), "alice", "agent1",
 		"a1cf22a49174256e817e4674a3f524bef3dfbb8342a1ea588d40ba370673df790500000004",
 		`{"type":"webauthn.get","challenge":"2O6fPaillEQKoA0zQZRPZalblAv-fFiNiayEQOP6TkM","origin":"https://signet.gno.land","crossOrigin":false}`,
-		"3044022066e1a399246f935780a1c3be7b95e4be7e59d82ec379b3fb555d49530547a05e02207913b145b4fef19132986641f044acf4720947338c3cf6bd74be2a73bc4bb28f",
+		"3045022027bcb4f6d42251c7793a42a73ea24a52591117ca60f65e095435d19a756bd3ca0221009c5d56de0ee017f397d2ca53969b3937caea0244b374bf135fa6caaeeac9f962",
 	)
 
 	// Configure Guardians -> 2-of-2 queues PendingRecovery -> premature ExecuteRecovery panics -> Owner CancelRecovery aborts!
 	ConfigureGuardians(cross(cur), "alice", relayerAddr.String()+","+bobAddr.String(),
 		"a1cf22a49174256e817e4674a3f524bef3dfbb8342a1ea588d40ba370673df790500000005",
 		`{"type":"webauthn.get","challenge":"kSKGQN3JJXNX73gNeEq2CbzBei-l4LiuC3oV6JY43zc","origin":"https://signet.gno.land","crossOrigin":false}`,
-		"3046022100cd41a41722d6c890fcfe36dd499679e4caff0e356f7fca2b7037cd042a825458022100e9ecdfdcec59973d8be69b225d2154a753663fdaa5661c86ef4da884889e70ec",
+		"3045022100d3e376b2f873032f1a8336e0f69d19646269a11cd24c5a9959ef26de17330e9002205b937217a63b364584b0eb8d4aeea448dfbaca7052263377ced110dcfac41a73",
 	)
 	testing.SetRealm(testing.NewUserRealm(relayerAddr))
 	if ApproveRecovery(cross(cur), "alice", -7, testEC2Pub65) {
@@ -132,7 +132,7 @@ func TestEndToEndES256LifecycleAndTimelockedRotation(cur realm, t *testing.T) {
 	CancelRecovery(cross(cur), "alice",
 		"a1cf22a49174256e817e4674a3f524bef3dfbb8342a1ea588d40ba370673df790500000006",
 		`{"type":"webauthn.get","challenge":"GFyiGQ4FhVHRYeAWYGKslfFUE0ucuTHudVaWsJOfYRs","origin":"https://signet.gno.land","crossOrigin":false}`,
-		"3046022100ae818e137609e22bcb9e3441711d9549ff9f3aea29b15eb42b638ee8baddeb2002210091d8ec2b06c99445b9d900d42d195ada85e4c9450cf9457c81cb16a63fffa074",
+		"304402205599f357dfccf69a843322449ba5baa4e04bcb97c87c479a03e4ebb76c47d27402207251bb53fa4310b3f9ab9e09e98219b15a63ba68a9616cd810d227e9c732daf0",
 	)
 	if accounts["alice"].PendingRecovery != nil {
 		t.Fatalf("CancelRecovery did not clear PendingRecovery")
@@ -162,7 +162,7 @@ func TestEndToEndES256LifecycleAndTimelockedRotation(cur realm, t *testing.T) {
 	ExecuteTransfer(cross(cur), "alice", bobAddr.String(), 100000, "post-rot",
 		"a1cf22a49174256e817e4674a3f524bef3dfbb8342a1ea588d40ba370673df790500000001",
 		`{"type":"webauthn.get","challenge":"FOA4rd9pOeLJbhON6NH5f81G5UE0Glbi-Ymbi3FwXE8","origin":"https://signet.gno.land","crossOrigin":false}`,
-		"304402203cab77f8aec4fd5b58855d30b0f195c1a468600d190c10048631df42fac7ff620220514995352e7a0cca5f29f9c42aa829f2a96008ea1d5f71d3bbc55fd034e961e3",
+		"3046022100b06af54c44af49573dcc1bad5264682e98bf128e7a58d82d79092be8229cc4eb022100ffc7c18c14c66fafb7c63d6526a98b17dfc5a890da68e74602351edc1537de16",
 	)
 
 	if !strings.Contains(GetDomainPrefix(), "signet:v4:dev:") {
@@ -188,7 +188,7 @@ func TestEndToEndEd25519PasskeyAccount(cur realm, t *testing.T) {
 	ExecuteTransfer(cross(cur), "eduser", bobAddr.String(), 500000, "ed-tx",
 		"a1cf22a49174256e817e4674a3f524bef3dfbb8342a1ea588d40ba370673df790500000001",
 		`{"type":"webauthn.get","challenge":"TwS9NUpkX3A5GsvueK3UyvEb3bGeI7isUt3JgH5MkD4","origin":"https://signet.gno.land","crossOrigin":false}`,
-		"4ae117b5882c30452696db56e1b75e31a2c97c8bb52f7ebe3646571ee9574f9738b33d4f743668ea5bd00058af3a1bf5266633de2fe1a6ff02cafd2b97121702",
+		"750079660977b1df9b5a0166b6cf31446d1056dfb37fbb0f03277e992bd59b930b5a37e171c9ab8d21c228432f0d71de2bd3b35b6da04ace39c9d9180556ab01",
 	)
 	if b.GetCoin(bobAddr, DefaultDenom)-bobBefore != 500000 {
 		t.Fatalf("Ed25519 Passkey transfer failed")
@@ -215,13 +215,13 @@ func TestAdversarialNonceReplayRejected(cur realm, t *testing.T) {
 	ExecuteTransfer(cross(cur), "alice", bobAddr.String(), 1000000, "coffee",
 		"a1cf22a49174256e817e4674a3f524bef3dfbb8342a1ea588d40ba370673df790500000001",
 		`{"type":"webauthn.get","challenge":"KdbsFBP6JihfcLJDO8h3S3jc9e-YXZ_eytkp2ewI7Ss","origin":"https://signet.gno.land","crossOrigin":false}`,
-		"30450221009c0d869c08ed028b87746b489abde08e84125279557b3b2dae4681ec0c664e5b022058d37aaa17ab2a591fa34d01987b317e343c56acf96f99dedfaa8592f89061a1",
+		"3046022100d790136e2bd01591f4b8f52b4a72a43701407d10dd136fcad5908a98cc351568022100ae20eef73701ab23a9669f7031fd331b76936830b1106786b4cfdc02c196e0e0",
 	)
 	assertPanics(t, "passkey verification failed", func() {
 		ExecuteTransfer(cross(cur), "alice", bobAddr.String(), 1000000, "coffee",
 			"a1cf22a49174256e817e4674a3f524bef3dfbb8342a1ea588d40ba370673df790500000001",
 			`{"type":"webauthn.get","challenge":"KdbsFBP6JihfcLJDO8h3S3jc9e-YXZ_eytkp2ewI7Ss","origin":"https://signet.gno.land","crossOrigin":false}`,
-			"30450221009c0d869c08ed028b87746b489abde08e84125279557b3b2dae4681ec0c664e5b022058d37aaa17ab2a591fa34d01987b317e343c56acf96f99dedfaa8592f89061a1",
+			"3046022100d790136e2bd01591f4b8f52b4a72a43701407d10dd136fcad5908a98cc351568022100ae20eef73701ab23a9669f7031fd331b76936830b1106786b4cfdc02c196e0e0",
 		)
 	})
 }
@@ -233,20 +233,20 @@ func TestAdversarialSignCountRollbackRejected(cur realm, t *testing.T) {
 	ExecuteTransfer(cross(cur), "scuser", bobAddr.String(), 100000, "init",
 		"a1cf22a49174256e817e4674a3f524bef3dfbb8342a1ea588d40ba370673df790500000005",
 		`{"type":"webauthn.get","challenge":"RDIIoeWVO9g6f7q9ofPBfLjClhYw2rHv8JhSFDrH8VE","origin":"https://signet.gno.land","crossOrigin":false}`,
-		"3045022100908d277bfe8857b81179bfc9fcf5519971b5ec86f8ff6b0b33af4d6f27965698022041f8162951e41450e657f829342ad765d2fadbd99fe283aa1eeb1de19194e851",
+		"304402203f37f2178ccf7a9bd2d5b7a6ab7c8bde96c3f14e419c3e2be3e826b3a3691fc502206a018abb05fb73b84467de2c5c5f43c7bebaff1e015e20943226d4692457b3ec",
 	)
 	assertPanics(t, "signCount rollback", func() {
 		ExecuteTransfer(cross(cur), "scuser", bobAddr.String(), 100000, "zero",
 			"a1cf22a49174256e817e4674a3f524bef3dfbb8342a1ea588d40ba370673df790500000000",
 			`{"type":"webauthn.get","challenge":"L3ntTFJ5lhojARcvES0MhbHs0WTJflqiz5W1gxs6g4I","origin":"https://signet.gno.land","crossOrigin":false}`,
-			"3044022072cc6b5afa705a0c7451005c38d375f34590094d3e2ead74768f9e9806001ad602202ebd2a982de222d54ac5738aa3a5019a5358e64cea108b50862ceafd93f04992",
+			"304402203c5aedb58bec92d5e6cb4e37ff2a32f3d0f275f5080db76a3c647fdd318603e3022006e1ea54ff1aec2a0d352e8bd67ab56b14ee78d001e2a90a9988a64d54e33ccb",
 		)
 	})
 	assertPanics(t, "signCount rollback", func() {
 		ExecuteTransfer(cross(cur), "scuser", bobAddr.String(), 100000, "eq",
 			"a1cf22a49174256e817e4674a3f524bef3dfbb8342a1ea588d40ba370673df790500000005",
 			`{"type":"webauthn.get","challenge":"ry8KYY6u0mTSgYASnm8EmkK8kzcLnSN3kmNuyvzZ7xI","origin":"https://signet.gno.land","crossOrigin":false}`,
-			"30460221008de58ede151ad7820b6bc9ed5d1b2828a234f6354926fa38a56e6da51bff1c490221009458e344143c075c17bdae49a3e852e4e6d8e28411f84a950b6e28c2c3134272",
+			"3046022100e021a10ca2005b9bce52c13a235592288c261a68638e3f237427b0740ad3a8ff022100cebb129278a159536e399135f8d511c8f514523deb8affacd8d5f62b8a7bc383",
 		)
 	})
 }
@@ -259,28 +259,28 @@ func TestAdversarialWebAuthnBindingsAndDomainSeparation(cur realm, t *testing.T)
 		ExecuteTransfer(cross(cur), "secuser", bobAddr.String(), 100000, "x",
 			"a1cf22a49174256e817e4674a3f524bef3dfbb8342a1ea588d40ba370673df790500000001",
 			`{"type":"webauthn.get","challenge":"yuNdmegbW5U77f3vAJM-Q-nOOA0xDvXMDvesKIbQjqc","origin":"https://signet.gno.land","crossOrigin":true}`,
-			"3046022100ac603fb021fe2b809d6a05c4a0223b738c5467ea09619905535b9bbdb9ef6f15022100f9528cdea491c2055f752431468625b2ae959878ee30f6fb8a069cbd7da70970",
+			"3045022028a838d9c20678dc75a0cab89403f33ca8d0e435d43f9eaf0526310b18f0b930022100a0cc4e841a48f6dd3282a751afedb0d138fd10b0acf07d378df626fa16627d9b",
 		)
 	})
 	assertPanics(t, "origin mismatch", func() {
 		ExecuteTransfer(cross(cur), "secuser", bobAddr.String(), 100000, "x",
 			"a1cf22a49174256e817e4674a3f524bef3dfbb8342a1ea588d40ba370673df790500000001",
 			`{"type":"webauthn.get","challenge":"yuNdmegbW5U77f3vAJM-Q-nOOA0xDvXMDvesKIbQjqc","origin":"https://evil.example","crossOrigin":false}`,
-			"30460221008b8bb905b10bcb8f7435e5c34bb8b358f35c46f80f1b4865d6c3bc5251ca009102210085bb1ce532e4937a06a219508d822bad8a0e45a3e9031b1543d61d433641d1ec",
+			"304402203e1d4b4885006db90a4681e6f8b436e0ea5c2845bc62868e66575680cea6efb202207bc99cbdfb0eb7faba3454a99cd2a246c2550131fdebd14cd26eadf7551b0023",
 		)
 	})
 	assertPanics(t, "rpIdHash mismatch", func() {
 		ExecuteTransfer(cross(cur), "secuser", bobAddr.String(), 100000, "x",
 			"9c180de0cd699ee78897c47cfdb3e7ee1d75906e31b7746a4747dea5369098370500000001",
 			`{"type":"webauthn.get","challenge":"yuNdmegbW5U77f3vAJM-Q-nOOA0xDvXMDvesKIbQjqc","origin":"https://signet.gno.land","crossOrigin":false}`,
-			"3046022100b9031a8ed73c0020686db680c080db222a7ce8fcc454718c8775d3848c215687022100bc05642f1b3b3811b1e72a91c7a271a1f1285c21cb867338a9c32d04b9ed1276",
+			"304402204ad96d5aad53d1974919fee859c7f7170ad2644af14391273f6b68a84d1896a702202e633d95bd875034f4c9d2c5eac549cd5ea062a2a284d71a1f956b636e1df732",
 		)
 	})
 	assertPanics(t, "challenge mismatch", func() {
 		ExecuteTransfer(cross(cur), "secuser", bobAddr.String(), 100000, "x",
 			"a1cf22a49174256e817e4674a3f524bef3dfbb8342a1ea588d40ba370673df790500000001",
 			`{"type":"webauthn.get","challenge":"5v6G2aNTyYiatsP-qk6laVTJcglMsSmz8xj6Owc8Oyk","origin":"https://signet.gno.land","crossOrigin":false}`,
-			"3045022100b4f355430df728b27bfd8110e7ba7d7899ccb1af5c67480004e7f10f6d2cadf8022077aff61a371c0ed8f8f3f6981a52a6093ad3179d7587390e9a9ac42d1696228e",
+			"30450220424b793ebb7b12433101205cd75771243123a5239cd07f1dca5a16415b29e657022100fb17ac5857c69cc012e60510be35e823768d2f442a0b374f865079bf8d7167df",
 		)
 	})
 }
@@ -290,24 +290,24 @@ func TestAdversarialSessionCapsAllowanceAndAutoRevokeOnRecovery(cur realm, t *te
 	fundAndCreateAccount(cur, "suser", -7, testECPub, 5000000)
 	AddSessionKey(cross(cur), "suser", "bot1", testSessPub, 300000, 500000, 999999,
 		"a1cf22a49174256e817e4674a3f524bef3dfbb8342a1ea588d40ba370673df790500000001",
-		`{"type":"webauthn.get","challenge":"cd0ItvYe9GWP9awpxsZm_n3RoiAOmflooIh8gftxxTc","origin":"https://signet.gno.land","crossOrigin":false}`,
-		"3045022100d6daa32de679c7b9aedd16f95af2eeb0a203f9813e77dc5316d3561bf82a8600022003ea147aedc1cf38c47f6a2ae4b60f248b526fea215a8b432eed629d3c2a8137",
+		`{"type":"webauthn.get","challenge":"Ov-zP0hKTyj_jcG0xO-4O6NjH_FJNEm0gxTBm8BmjUY","origin":"https://signet.gno.land","crossOrigin":false}`,
+		"3045022044871577d42c572e9eaa14ae25d8f77d1e8ad006379ab6a00f1ba9e39cee1ef3022100d26542f1c61b264a86ea89fc97abc7353ba8f0aaa376293b3b08ec35310da08e",
 	)
 
 	assertPanics(t, "per-tx limit", func() {
-		ExecuteSessionTransfer(cross(cur), "suser", "bot1", bobAddr.String(), 400000, "over", "8e62e043a7e72389f433167bf89410ae050126002c6273bcce91873a1acc50a5fa505d43754799ea2790ee6a08f9dec2ea84e14a74a8e834dad2728a3bf90300")
+		ExecuteSessionTransfer(cross(cur), "suser", "bot1", bobAddr.String(), 400000, "over", "485d530b01c3b781dd103a012ca08c269e4b88a6159832c7d19ae150b3e6cad64539f906464534ecbd0f5b2bf3458956e32da419232013b7dbf1b7bb2389f00b")
 	})
 
-	ExecuteSessionTransfer(cross(cur), "suser", "bot1", bobAddr.String(), 300000, "ok1", "f38ad9df87daf3dfd38f4d896e43e627e231b40a277031b29ca51097e14fd1a202515f91e5b496a63262d5e45acc32168f6b1f03c0dd691a6e38ebe346bdc704")
+	ExecuteSessionTransfer(cross(cur), "suser", "bot1", bobAddr.String(), 300000, "ok1", "eb3da5d42a33872f974ba7f2c3e282cdf169c398220c61239be9ecd256fa356b4f2c902dcbce3f8c455e3f8e5d554bcc71a9aece8e959a327093e7e549581706")
 
 	assertPanics(t, "remaining session allowance", func() {
-		ExecuteSessionTransfer(cross(cur), "suser", "bot1", bobAddr.String(), 250000, "overallow", "bae3019d06e28c9df30c6ed40dfde85fcebbf55687793c6d059429312c43cf2c131043d4ced719b47c076b9aa863164e6283fcba592c4e8e9e1cce87ae18250e")
+		ExecuteSessionTransfer(cross(cur), "suser", "bot1", bobAddr.String(), 250000, "overallow", "1f7ce76c4324e1b2694c9319c11144a276def41576a9c253921dcdb4534087419a1a9ee5fa8f19b4392853d91af5980aa1d24b416b21d1201520c12672f3ea04")
 	})
 
 	ConfigureGuardians(cross(cur), "suser", relayerAddr.String()+","+bobAddr.String(),
 		"a1cf22a49174256e817e4674a3f524bef3dfbb8342a1ea588d40ba370673df790500000002",
 		`{"type":"webauthn.get","challenge":"Ze6uOTQQx3uCzS1XMyRnn7NEFj1qcx_LUKrEFf6EO5U","origin":"https://signet.gno.land","crossOrigin":false}`,
-		"30450221009cebb487c3fc8f67f042b1611a92dd38dc7d6e70d66afe98b4c093a08d7bfbcd0220357a5faa782ff95c08511752db1019b11d01d313d2cf34eb647302aaea058056",
+		"3045022100d1f2b917c0722a750f0fd617f20d0f0f5c59d19fc1567dff4db50f0b7984424202207b0d92661e28b196129badbd00168bef9428e26c69e483a35362c38ecf681e14",
 	)
 	testing.SetRealm(testing.NewUserRealm(relayerAddr))
 	ApproveRecovery(cross(cur), "suser", -8, testEdPub)
@@ -317,9 +317,12 @@ func TestAdversarialSessionCapsAllowanceAndAutoRevokeOnRecovery(cur realm, t *te
 	}
 	testing.SkipHeights(RecoveryDelayBlocks)
 	ExecuteRecovery(cross(cur), "suser")
+	if len(accounts["suser"].SessionOrder) != 0 {
+		t.Fatalf("expected revoked sessions to be pruned on ExecuteRecovery, got %d", len(accounts["suser"].SessionOrder))
+	}
 
-	assertPanics(t, "revoked", func() {
-		ExecuteSessionTransfer(cross(cur), "suser", "bot1", bobAddr.String(), 100000, "ok2", "dd48841d8cf8e40abaaf42211893c8365ffe32d016ef447837f354af60a620e7f7f1175361e047259c2f3c793f2372c68ff66c70eafaa49e21ff4c15953b7e02")
+	assertPanics(t, "not found or revoked", func() {
+		ExecuteSessionTransfer(cross(cur), "suser", "bot1", bobAddr.String(), 100000, "ok2", "0270de6eeebac0604fe10de8bebf259e687fa1032106627cf2a223e2e543333bcd3c82fc32856e0dbb0bebd50671350ccf693406678e246a6942c7d63f444f0d")
 	})
 }
 
@@ -328,13 +331,13 @@ func TestAdversarialSessionKeyExpiryEnforced(cur realm, t *testing.T) {
 	fundAndCreateAccount(cur, "expuser", -7, testECPub, 5000000)
 	AddSessionKey(cross(cur), "expuser", "shortbot", testSessPub, 100000, 500000, 500,
 		"a1cf22a49174256e817e4674a3f524bef3dfbb8342a1ea588d40ba370673df790500000001",
-		`{"type":"webauthn.get","challenge":"SFIlwd1b5wROoxcIjLvo_el_YH-KZAU0vjYKLAfBWPI","origin":"https://signet.gno.land","crossOrigin":false}`,
-		"3046022100d60de1ac5056f839cbcf7c99b1c5ce051d78117acf0c291e72f09aa2d24c18290221009edc7da40edcdea72afbbc50b55da5cec6948933e475cc1e7f6ebbb5cf4778e0",
+		`{"type":"webauthn.get","challenge":"ktzwUcQ55O1k1-3CZYYmjoxVxrfYlQdz2IhDaV_vWzo","origin":"https://signet.gno.land","crossOrigin":false}`,
+		"3045022100d9678a1e0e6fadc5a227a951a73d114b2b2947802bbbd158ad67c28cc7c39a0f0220326c287eb0d26c5ce67ea51e9f00e96ec8c1baeb4562b05b31a07a30b631b049",
 	)
 	// Advance block height strictly past ExpiryHeight (500)
 	testing.SkipHeights(600)
 	assertPanics(t, "session key expired", func() {
-		ExecuteSessionTransfer(cross(cur), "expuser", "shortbot", bobAddr.String(), 50000, "late", "742dbd27525c5f78053df5c885d9d5d03c6d4d4f6d70b7ffa1befbabd7500209a8132c791a52debd64c19adb66b52bd373f2f63c7aa869b57a2a438bff33f401")
+		ExecuteSessionTransfer(cross(cur), "expuser", "shortbot", bobAddr.String(), 50000, "late", "fa588169589abe6f423a82f08ac44181a52ef71b631a155fd6405a833e53458dd77f717c7dafa8e38bcdfaeae94f4aca190fc7a1a45aa5fed7a77e1585e2a101")
 	})
 }
 
@@ -361,13 +364,13 @@ func TestAdversarialGuardianSecurityAndMarkdownSanitization(cur realm, t *testin
 
 	AddSessionKey(cross(cur), "suser", "bot1", testSessPub, 300000, 500000, 999999,
 		"a1cf22a49174256e817e4674a3f524bef3dfbb8342a1ea588d40ba370673df790500000001",
-		`{"type":"webauthn.get","challenge":"cd0ItvYe9GWP9awpxsZm_n3RoiAOmflooIh8gftxxTc","origin":"https://signet.gno.land","crossOrigin":false}`,
-		"3045022100d6daa32de679c7b9aedd16f95af2eeb0a203f9813e77dc5316d3561bf82a8600022003ea147aedc1cf38c47f6a2ae4b60f248b526fea215a8b432eed629d3c2a8137",
+		`{"type":"webauthn.get","challenge":"Ov-zP0hKTyj_jcG0xO-4O6NjH_FJNEm0gxTBm8BmjUY","origin":"https://signet.gno.land","crossOrigin":false}`,
+		"3045022044871577d42c572e9eaa14ae25d8f77d1e8ad006379ab6a00f1ba9e39cee1ef3022100d26542f1c61b264a86ea89fc97abc7353ba8f0aaa376293b3b08ec35310da08e",
 	)
 	ConfigureGuardians(cross(cur), "suser", relayerAddr.String()+","+bobAddr.String(),
 		"a1cf22a49174256e817e4674a3f524bef3dfbb8342a1ea588d40ba370673df790500000002",
 		`{"type":"webauthn.get","challenge":"Ze6uOTQQx3uCzS1XMyRnn7NEFj1qcx_LUKrEFf6EO5U","origin":"https://signet.gno.land","crossOrigin":false}`,
-		"30450221009cebb487c3fc8f67f042b1611a92dd38dc7d6e70d66afe98b4c093a08d7bfbcd0220357a5faa782ff95c08511752db1019b11d01d313d2cf34eb647302aaea058056",
+		"3045022100d1f2b917c0722a750f0fd617f20d0f0f5c59d19fc1567dff4db50f0b7984424202207b0d92661e28b196129badbd00168bef9428e26c69e483a35362c38ecf681e14",
 	)
 
 	// Non-guardian rejected
@@ -388,4 +391,21 @@ func TestAdversarialGuardianSecurityAndMarkdownSanitization(cur realm, t *testin
 	if len(accounts["suser"].GuardianChoice) != 1 {
 		t.Fatalf("guardian choice map bloated: %d", len(accounts["suser"].GuardianChoice))
 	}
+
+	// Guardian 2 joins -> queues PendingRecovery -> Guardian 1 retracts vote -> PendingRecovery MUST be invalidated!
+	testing.SetRealm(testing.NewUserRealm(bobAddr))
+	if !ApproveRecovery(cross(cur), "suser", -7, testEC2Pub65) {
+		t.Fatalf("expected PendingRecovery to be queued")
+	}
+	testing.SetRealm(testing.NewUserRealm(relayerAddr))
+	if ApproveRecovery(cross(cur), "suser", -8, testEdPub) {
+		t.Fatalf("switching vote to another proposal must not queue")
+	}
+	if accounts["suser"].PendingRecovery != nil {
+		t.Fatalf("vote retraction failed to invalidate PendingRecovery")
+	}
+	testing.SkipHeights(RecoveryDelayBlocks)
+	assertPanics(t, "no pending recovery queued", func() {
+		ExecuteRecovery(cross(cur), "suser")
+	})
 }

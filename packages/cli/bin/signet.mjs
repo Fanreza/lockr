@@ -37,14 +37,23 @@ Usage:
     return;
   }
   if (cmd === "challenge") {
+    if (args.length < 4 || Number.isNaN(Number(args[3]))) {
+      throw new Error("Usage: signet challenge <id> <toAddr> <amountUgnot> [memo]");
+    }
     console.log(await client.computeTransferChallenge(args[1], args[2], Number(args[3]), args[4] || ""));
     return;
   }
   if (cmd === "batch-challenge") {
+    if (args.length < 4) {
+      throw new Error("Usage: signet batch-challenge <id> <recipientsCSV> <amountsCSV> [memo]");
+    }
     console.log(await client.computeBatchTransferChallenge(args[1], args[2], args[3], args[4] || ""));
     return;
   }
   if (cmd === "build-tx") {
+    if (args.length < 2) {
+      throw new Error("Usage: signet build-tx <func> [arg1 arg2 ...]");
+    }
     const cliArgs = buildGnokeyCallArgs({ func: args[1], args: args.slice(2) });
     console.log(formatShellCommand("gnokey", cliArgs));
     return;

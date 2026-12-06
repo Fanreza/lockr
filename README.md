@@ -2,7 +2,7 @@
 
 **Pure-Gno NIST P-256 (`secp256r1`) & Ed25519 W3C WebAuthn / FIDO2 Smart Accounts, Atomic Batch Transfers, Scoped Revocable Session Keys, and Timelocked 2-of-N Guardian Recovery.**
 
-Gno `v1.8.1` has no `math/big`, no `crypto/ecdsa`, no `crypto/elliptic`, and no `secp256r1` precompile. Signet implements RIP-7212 for Gno.land in pure Gno, accelerated by Gno's native `crypto/modexp` precompile (quarter-square field multiplication, 8-squaring `a = -3` Jacobian doubling, zero-call inline arithmetic, and 4-chunk Comb precomputation), bringing live hardware P-256 verification on `onyx-1` down from **2.57B gas** to **479.1M to 500.6M gas** (**5.14x to 5.37x faster, ~4.8% to 5.0% of `onyx-1`'s 10B block gas limit**).
+Gno `v1.8.1` has no `math/big`, no `crypto/ecdsa`, no `crypto/elliptic`, and no `secp256r1` precompile. Signet implements RIP-7212 for Gno.land in pure Gno, accelerated by Gno's native `crypto/modexp` precompile (quarter-square field multiplication, 10-squaring `a = -3` Jacobian doubling, zero-call inline arithmetic, and 4-chunk Comb precomputation), bringing live hardware P-256 verification on `onyx-1` down from **2.57B gas** to **479.1M to 500.6M gas** (**5.14x to 5.37x faster, ~4.8% to 5.0% of `onyx-1`'s 10B block gas limit**).
 
 ---
 
@@ -36,7 +36,7 @@ All 3 Signet packages and **13 live end-to-end vault transactions** (including a
 | Stage | Optimization | GnoVM Gas | Exact Speedup |
 | :--- | :--- | :---: | :---: |
 | 1 | Baseline Pure-Gno CIOS Montgomery | `2,572,569,237` | `1.00x` |
-| 2 | Native `crypto/modexp` Quarter-Square + 8-sq `a = -3` Doubling | `1,331,359,339` | `1.93x` |
+| 2 | Native `crypto/modexp` Quarter-Square + 10-sq `a = -3` Doubling | `1,331,359,339` | `1.93x` |
 | 3 | Zero-Call Inline Field Ops + Stack Buffers | `961,010,869` | `2.68x` |
 | 4 | **4-Chunk Comb Precomputation (64 Doublings, Live `onyx-1` v4)** | **`479,092,835`** | **`5.37x` (~4.8% block)** |
 

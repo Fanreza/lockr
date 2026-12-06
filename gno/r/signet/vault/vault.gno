@@ -1,4 +1,4 @@
-// Package vault implements Signet v3: Native WebAuthn / Passkey Smart Accounts on Gno.land.
+// Package vault implements Signet v4: Native WebAuthn / Passkey Smart Accounts on Gno.land.
 //
 // Accounts are controlled directly by hardware authenticators (Apple TouchID/FaceID,
 // Windows Hello, Android Keystore, YubiKey) using pure-Gno NIST P-256 (ES256) or
@@ -567,6 +567,20 @@ func ExecuteBatchTransfer(
 	)
 }
 
+func pruneInactiveSessions(acct *Account) {
+	now := runtime.ChainHeight()
+	active := make([]string, 0, len(acct.SessionOrder))
+	for _, id := range acct.SessionOrder {
+		sk := acct.Sessions[id]
+		if sk == nil || sk.Revoked || now > sk.ExpiryHeight {
+			delete(acct.Sessions, id)
+			continue
+		}
+		active = append(active, id)
+	}
+	acct.SessionOrder = active
+}
+
 // AddSessionKey authorizes a scoped Ed25519 session key (for dApps or AI agents).
 func AddSessionKey(
 	cur realm,
@@ -585,9 +599,10 @@ func AddSessionKey(
 	if !ok {
 		panic("account not found")
 	}
+	pruneInactiveSessions(acct)
 	keyID = validateAccountID(keyID)
 	if len(acct.SessionOrder) >= MaxSessionsPerAccount {
-		panic("maximum session keys per account reached")
+		panic("maximum active session keys per account reached")
 	}
 	if _, exists := acct.Sessions[keyID]; exists {
 		panic("session key ID already exists")
@@ -837,6 +852,22 @@ func ApproveRecovery(cur realm, accountID string, newAlg int, newPubKeyHex strin
 	proposalKey := strconv.Itoa(newAlg) + ":" + canonHex
 	acct.GuardianChoice[caller.String()] = proposalKey
 
+	// If an existing PendingRecovery lost quorum due to this guardian retracting/changing their vote,
+	// immediately invalidate PendingRecovery so it cannot be finalized without active quorum.
+	if acct.PendingRecovery != nil {
+		pendingKey := strconv.Itoa(acct.PendingRecovery.NewAlg) + ":" + acct.PendingRecovery.NewPubKeyHex
+		pendingVotes := 0
+		for _, choice := range acct.GuardianChoice {
+			if choice == pendingKey {
+				pendingVotes++
+			}
+		}
+		if pendingVotes < 2 {
+			acct.PendingRecovery = nil
+			appendAudit(acct, "RecoveryInvalidated", "quorum lost after guardian vote change", "guardian")
+		}
+	}
+
 	// Count distinct guardians backing this exact canonical proposal
 	votes := 0
 	for _, choice := range acct.GuardianChoice {
@@ -894,6 +925,18 @@ func ExecuteRecovery(cur realm, accountID string) {
 	if runtime.ChainHeight() < pr.ExecutableHeight {
 		panic("recovery timelock has not elapsed")
 	}
+	// Defense-in-depth: re-verify 2-of-N guardian quorum still holds at execution time
+	pendingKey := strconv.Itoa(pr.NewAlg) + ":" + pr.NewPubKeyHex
+	quorumVotes := 0
+	for _, choice := range acct.GuardianChoice {
+		if choice == pendingKey {
+			quorumVotes++
+		}
+	}
+	if quorumVotes < 2 {
+		acct.PendingRecovery = nil
+		panic("recovery quorum no longer holds")
+	}
 
 	if pr.NewAlg == webauthn.AlgES256 {
 		comb, ok := p256.BuildCombTable(pr.NewPKX, pr.NewPKY)
@@ -921,6 +964,7 @@ func ExecuteRecovery(cur realm, accountID string) {
 			revokedCount++
 		}
 	}
+	pruneInactiveSessions(acct)
 
 	acct.PubKeyHex = pr.NewPubKeyHex
 	acct.LastSignCount = 0
