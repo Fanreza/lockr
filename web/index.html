@@ -365,6 +365,7 @@
     .btn-broadcast:hover { background: #dcf1ea; }
 
     .receipt {
+      display: none;
       margin-top: 14px;
       padding: 12px 14px;
       border-radius: 10px;
@@ -380,6 +381,7 @@
       max-height: 165px;
       overflow-y: auto;
     }
+    .receipt.show { display: block; }
 
     /* Verification Pipeline Strip */
     .pipeline {
@@ -708,25 +710,24 @@
       <div>
         <h1>Native Passkeys for Gno.land.</h1>
         <p class="hero-copy">
-          Pure-Gno NIST P-256 (<code>secp256r1</code>) and W3C WebAuthn verification without <code>math/big</code>.
-          Verify TouchID, FaceID, and Windows Hello directly inside any Gno realm at under 5% of block gas.
+          TouchID, FaceID, and Windows Hello smart accounts. Zero seed phrases.
         </p>
         <div class="hero-actions">
-          <a class="btn-dark" href="#library">Read Integration Docs</a>
-          <a class="btn-outline" href="#explorer">Inspect Live onyx-1 Vault</a>
+          <a class="btn-dark" href="#library">Docs</a>
+          <a class="btn-outline" href="#explorer">Live Vault</a>
         </div>
         <div class="stat-strip">
           <div>
             <div class="stat-val">479.1M</div>
-            <div class="stat-lbl">Live ES256 gas (5.37x drop)</div>
+            <div class="stat-lbl">ES256 gas (5.37x)</div>
           </div>
           <div>
             <div class="stat-val" id="st-accts">3</div>
-            <div class="stat-lbl">Live Passkey accounts</div>
+            <div class="stat-lbl">Accounts</div>
           </div>
           <div>
             <div class="stat-val" id="st-txs">4</div>
-            <div class="stat-lbl">Verified on-chain transfers</div>
+            <div class="stat-lbl">Transfers</div>
           </div>
         </div>
       </div>
@@ -750,21 +751,21 @@
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/><path d="M14 13.12c0 2.38 0 6.38-1 8.88"/><path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"/><path d="M2 12a10 10 0 0 1 18-6"/><path d="M2 16h.01"/><path d="M21.8 16c.2-2 .131-5.354 0-6"/><path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2"/><path d="M8.65 22c.21-.66.45-1.32.57-2"/><path d="M9 6.8a6 6 0 0 1 9 5.2v2"/></svg>
               </div>
               <div style="min-width:0">
-                <div class="key-meta-title" id="kp-title">Hardware Enclave Ready</div>
-                <div class="key-meta-sub" id="kp-sub">No hardware key in this session</div>
+                <div class="key-meta-title" id="kp-title">Passkey Enclave</div>
+                <div class="key-meta-sub" id="kp-sub">secp256r1</div>
               </div>
             </div>
-            <div class="key-status" id="kp-status">IDLE</div>
+            <div class="key-status" id="kp-status">READY</div>
           </div>
 
           <div class="pane active" id="pane-create">
             <div class="field">
-              <label for="acct-id">Smart Account Handle</label>
+              <label for="acct-id">Handle</label>
               <input id="acct-id" value="judge_enclave" />
             </div>
-            <button type="button" class="btn-submit" id="btn-create">Create Hardware Passkey</button>
-            <button type="button" class="btn-broadcast" id="btn-broadcast-create">Broadcast CreateAccount to onyx-1 (Adena)</button>
-            <div class="receipt" id="create-out">Creates a hardware NIST P-256 credential via navigator.credentials.create() and validates its 91-byte SPKI OID header.</div>
+            <button type="button" class="btn-submit" id="btn-create">Create Passkey</button>
+            <button type="button" class="btn-broadcast" id="btn-broadcast-create">Register on onyx-1</button>
+            <div class="receipt" id="create-out"></div>
           </div>
 
           <div class="pane" id="pane-sign">
@@ -778,29 +779,29 @@
                 <input id="amt-ugnot" value="250000" />
               </div>
             </div>
-            <button type="button" class="btn-submit" id="btn-sign">Sign Transfer with Passkey</button>
-            <button type="button" class="btn-broadcast" id="btn-broadcast-transfer">Broadcast ExecuteTransfer to onyx-1 (Adena)</button>
-            <div class="receipt" id="sign-out">Fetches live domainPrefix and nonce from onyx-1, then signs a SHA-256 transfer challenge via TouchID / Windows Hello.</div>
+            <button type="button" class="btn-submit" id="btn-sign">Sign Transfer</button>
+            <button type="button" class="btn-broadcast" id="btn-broadcast-transfer">Broadcast to onyx-1</button>
+            <div class="receipt" id="sign-out"></div>
           </div>
 
           <div class="pane" id="pane-batch">
             <div class="field">
-              <label for="batch-recips">Recipients (comma-separated, up to 10)</label>
+              <label for="batch-recips">Recipients</label>
               <input id="batch-recips" value="g1akeqsvhucjt8gf5yupyzjxsjd29wv8fayng37c,g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5" />
             </div>
             <div class="field">
-              <label for="batch-amts">Amounts in ugnot (comma-separated)</label>
+              <label for="batch-amts">Amounts (ugnot)</label>
               <input id="batch-amts" value="100000,150000" />
             </div>
-            <button type="button" class="btn-submit" id="btn-sign-batch">Sign Atomic Batch (1 Tap)</button>
-            <button type="button" class="btn-broadcast" id="btn-broadcast-batch">Broadcast ExecuteBatchTransfer to onyx-1 (Adena)</button>
-            <div class="receipt" id="batch-out">Atomically pays up to 10 recipients in a single on-chain P-256 verification.</div>
+            <button type="button" class="btn-submit" id="btn-sign-batch">Sign Batch</button>
+            <button type="button" class="btn-broadcast" id="btn-broadcast-batch">Broadcast Batch</button>
+            <div class="receipt" id="batch-out"></div>
           </div>
 
           <div class="pane" id="pane-session">
             <div class="row-2">
               <div class="field">
-                <label for="sess-id">Session Key ID</label>
+                <label for="sess-id">Key ID</label>
                 <input id="sess-id" value="agent1" />
               </div>
               <div class="field">
@@ -808,9 +809,9 @@
                 <input id="sess-cap" value="500000" />
               </div>
             </div>
-            <button type="button" class="btn-submit" id="btn-sign-session">Generate Ed25519 Key &amp; Authorize</button>
-            <button type="button" class="btn-broadcast" id="btn-broadcast-session">Broadcast AddSessionKey to onyx-1 (Adena)</button>
-            <div class="receipt" id="session-out">Generates a real WebCrypto Ed25519 keypair and authorizes a capped session key with your hardware Passkey.</div>
+            <button type="button" class="btn-submit" id="btn-sign-session">Authorize Session Key</button>
+            <button type="button" class="btn-broadcast" id="btn-broadcast-session">Add Key on onyx-1</button>
+            <div class="receipt" id="session-out"></div>
           </div>
         </div>
 
@@ -826,38 +827,37 @@
     <!-- Library & Integration Docs -->
     <section class="section" id="library">
       <div class="section-head">
-        <h2>Pure-Gno Library &amp; SDK</h2>
-        <p>Import directly on onyx-1 · zero external dependencies</p>
+        <h2>Library &amp; SDK</h2>
       </div>
       <div class="lib-grid">
         <div class="mod-list">
           <a class="mod-item" href="https://onyx.testnets.gno.land/p/g1ww8skjy9zvn6wg4pcky8r6pktk3jmhw8xw0u38/signet/v3/p256" target="_blank" rel="noreferrer">
             <div>
               <div class="mod-name">p/signet/v3/p256</div>
-              <div class="mod-desc">Pure-Gno secp256r1, modexp quarter-square, 4-chunk Comb, compressed SEC1</div>
+              <div class="mod-desc">Pure-Gno secp256r1 + 4-chunk Comb</div>
             </div>
-            <span class="mod-block">Block 1661040 ↗</span>
+            <span class="mod-block">#1661040 ↗</span>
           </a>
           <a class="mod-item" href="https://onyx.testnets.gno.land/p/g1ww8skjy9zvn6wg4pcky8r6pktk3jmhw8xw0u38/signet/v3/webauthn" target="_blank" rel="noreferrer">
             <div>
               <div class="mod-name">p/signet/v3/webauthn</div>
-              <div class="mod-desc">Fail-closed W3C FIDO2 verifier (ES256 &amp; EdDSA, strict JSON, crossOrigin guard)</div>
+              <div class="mod-desc">W3C WebAuthn ES256 &amp; EdDSA</div>
             </div>
-            <span class="mod-block">Block 1661041 ↗</span>
+            <span class="mod-block">#1661041 ↗</span>
           </a>
           <a class="mod-item" href="https://onyx.testnets.gno.land/r/g1ww8skjy9zvn6wg4pcky8r6pktk3jmhw8xw0u38/signet/v4/vault" target="_blank" rel="noreferrer">
             <div>
               <div class="mod-name">r/signet/v4/vault</div>
-              <div class="mod-desc">Smart Accounts, atomic batching, capped sessions, timelocked 2-of-N recovery</div>
+              <div class="mod-desc">Smart Accounts, Batch, Sessions, Recovery</div>
             </div>
-            <span class="mod-block">Block 1661163 ↗</span>
+            <span class="mod-block">#1661163 ↗</span>
           </a>
           <a class="mod-item" href="https://onyx.testnets.gno.land/r/g1ww8skjy9zvn6wg4pcky8r6pktk3jmhw8xw0u38/signet/v4/vault:carol" target="_blank" rel="noreferrer">
             <div>
-              <div class="mod-name">Live 2-of-2 Recovery Proof</div>
-              <div class="mod-desc">Multi-wallet guardian quorum + 20-block timelock + ExecuteRecovery on onyx-1</div>
+              <div class="mod-name">2-of-2 Recovery Proof</div>
+              <div class="mod-desc">Live timelocked ExecuteRecovery</div>
             </div>
-            <span class="mod-block">Block 1661234 ↗</span>
+            <span class="mod-block">#1661234 ↗</span>
           </a>
         </div>
 
@@ -879,8 +879,8 @@
     <!-- GnoVM Gas Benchmarks -->
     <section class="section" id="benchmarks">
       <div class="section-head">
-        <h2>GnoVM Gas Engineering</h2>
-        <p>onyx-1 block gas limit: 10,000,000,000</p>
+        <h2>Gas Benchmarks</h2>
+        <p>10B block limit</p>
       </div>
       <div class="bench-card">
         <div class="bench-row">
@@ -959,6 +959,12 @@
       if (className) node.className = className;
       if (text !== undefined) node.textContent = String(text);
       return node;
+    }
+
+    function showReceipt(id, text) {
+      const el = document.getElementById(id);
+      el.textContent = text;
+      el.classList.add("show");
     }
 
     function markPipeline(upto) {
@@ -1122,29 +1128,27 @@
         markPipeline(1);
         bBtn.style.display = "inline-flex";
         const gnokeyCmd = `gnokey maketx call -pkgpath ${VAULT} -func CreateAccount -args=${id} -args=${location.hostname} -args=${location.origin} -args=-7 -args=${createdPubHex} -args=true -send 500000ugnot -gas-fee 1000000ugnot -gas-wanted 900000000 -broadcast -chainid onyx-1 -remote ${RPC} <key>`;
-        out.textContent = `P-256 Key Extracted (SPKI OID verified)\nPubKey : ${createdPubHex}\n\nRelayer CLI:\n${gnokeyCmd}`;
+        showReceipt("create-out", `PubKey: ${createdPubHex}\n\n${gnokeyCmd}`);
       } catch (err) {
-        out.textContent = "WebAuthn: " + err.message;
+        showReceipt("create-out", err.message);
       }
     });
 
     document.getElementById("btn-broadcast-create").addEventListener("click", async () => {
-      const out = document.getElementById("create-out");
       try {
         const id = (document.getElementById("acct-id").value.trim() || "judge_enclave").toLowerCase();
         const hash = await adenaCall("CreateAccount", [id, location.hostname, location.origin, "-7", createdPubHex, "true"], "500000ugnot");
         markPipeline(4);
-        out.textContent = `Registered Live on onyx-1\nAccount: ${id}\nTxHash : ${hash}`;
+        showReceipt("create-out", `TxHash: ${hash}`);
         await loadLive();
       } catch (err) {
-        out.textContent = "Broadcast: " + err.message;
+        showReceipt("create-out", err.message);
       }
     });
 
     document.getElementById("btn-sign").addEventListener("click", async () => {
-      const out = document.getElementById("sign-out");
       const bBtn = document.getElementById("btn-broadcast-transfer");
-      if (!createdCredId) { out.textContent = "Create a hardware Passkey in the first tab first."; return; }
+      if (!createdCredId) { showReceipt("sign-out", "Create a Passkey first."); return; }
       try {
         const id = (document.getElementById("acct-id").value.trim() || "judge_enclave").toLowerCase();
         const to = document.getElementById("to-addr").value.trim();
@@ -1168,30 +1172,28 @@
         lastAssertionPayload = { id, to, amt, memo: "web-demo", adHex, cdStr, sigHex };
         markPipeline(3);
         bBtn.style.display = "inline-flex";
-        out.textContent = `Signed ES256 Assertion (Live Nonce: ${nonce})\nChallenge: ${toHex(chBuf)}\nDER Sig  : ${sigHex}`;
+        showReceipt("sign-out", `Nonce: ${nonce}\nDER  : ${sigHex}`);
       } catch (err) {
-        out.textContent = "Signing error: " + err.message;
+        showReceipt("sign-out", err.message);
       }
     });
 
     document.getElementById("btn-broadcast-transfer").addEventListener("click", async () => {
-      const out = document.getElementById("sign-out");
       if (!lastAssertionPayload) return;
       try {
         const p = lastAssertionPayload;
         const hash = await adenaCall("ExecuteTransfer", [p.id, p.to, p.amt, p.memo, p.adHex, p.cdStr, p.sigHex]);
         markPipeline(4);
-        out.textContent = `Executed Live on onyx-1\nTxHash: ${hash}`;
+        showReceipt("sign-out", `TxHash: ${hash}`);
         await loadLive();
       } catch (err) {
-        out.textContent = "Broadcast: " + err.message;
+        showReceipt("sign-out", err.message);
       }
     });
 
     document.getElementById("btn-sign-batch").addEventListener("click", async () => {
-      const out = document.getElementById("batch-out");
       const bBtn = document.getElementById("btn-broadcast-batch");
-      if (!createdCredId) { out.textContent = "Create a hardware Passkey in the first tab first."; return; }
+      if (!createdCredId) { showReceipt("batch-out", "Create a Passkey first."); return; }
       try {
         const id = (document.getElementById("acct-id").value.trim() || "judge_enclave").toLowerCase();
         const recips = document.getElementById("batch-recips").value.split(",").map(s => s.trim()).filter(Boolean).join(",");
@@ -1215,30 +1217,28 @@
         lastBatchPayload = { id, recips, amts, memo: "web-batch", adHex, cdStr, sigHex };
         markPipeline(3);
         bBtn.style.display = "inline-flex";
-        out.textContent = `Atomic Batch Signed (Nonce: ${nonce})\nRecipients: ${recips}\nDER Sig   : ${sigHex}`;
+        showReceipt("batch-out", `Nonce: ${nonce}\nDER  : ${sigHex}`);
       } catch (err) {
-        out.textContent = "Batch sign error: " + err.message;
+        showReceipt("batch-out", err.message);
       }
     });
 
     document.getElementById("btn-broadcast-batch").addEventListener("click", async () => {
-      const out = document.getElementById("batch-out");
       if (!lastBatchPayload) return;
       try {
         const p = lastBatchPayload;
         const hash = await adenaCall("ExecuteBatchTransfer", [p.id, p.recips, p.amts, p.memo, p.adHex, p.cdStr, p.sigHex]);
         markPipeline(4);
-        out.textContent = `Batch Executed Live on onyx-1\nTxHash: ${hash}`;
+        showReceipt("batch-out", `TxHash: ${hash}`);
         await loadLive();
       } catch (err) {
-        out.textContent = "Broadcast: " + err.message;
+        showReceipt("batch-out", err.message);
       }
     });
 
     document.getElementById("btn-sign-session").addEventListener("click", async () => {
-      const out = document.getElementById("session-out");
       const bBtn = document.getElementById("btn-broadcast-session");
-      if (!createdCredId) { out.textContent = "Create a hardware Passkey in the first tab first."; return; }
+      if (!createdCredId) { showReceipt("session-out", "Create a Passkey first."); return; }
       try {
         const id = (document.getElementById("acct-id").value.trim() || "judge_enclave").toLowerCase();
         const keyId = (document.getElementById("sess-id").value.trim() || "agent1").toLowerCase();
@@ -1268,23 +1268,22 @@
         lastSessionPayload = { id, keyId, edPubHex, maxPerTx, allowance, expiry, adHex, cdStr, sigHex };
         markPipeline(3);
         bBtn.style.display = "inline-flex";
-        out.textContent = `Session Key Authorized (Nonce: ${nonce})\nKey ID : ${keyId}\nEd25519: ${edPubHex}\nCaps   : ${maxPerTx} / ${allowance} ugnot`;
+        showReceipt("session-out", `Key   : ${keyId}\nEd25519: ${edPubHex}`);
       } catch (err) {
-        out.textContent = "Session sign error: " + err.message;
+        showReceipt("session-out", err.message);
       }
     });
 
     document.getElementById("btn-broadcast-session").addEventListener("click", async () => {
-      const out = document.getElementById("session-out");
       if (!lastSessionPayload) return;
       try {
         const p = lastSessionPayload;
         const hash = await adenaCall("AddSessionKey", [p.id, p.keyId, p.edPubHex, p.maxPerTx, p.allowance, p.expiry, p.adHex, p.cdStr, p.sigHex]);
         markPipeline(4);
-        out.textContent = `Session Key Added Live on onyx-1\nTxHash: ${hash}`;
+        showReceipt("session-out", `TxHash: ${hash}`);
         await loadLive();
       } catch (err) {
-        out.textContent = "Broadcast: " + err.message;
+        showReceipt("session-out", err.message);
       }
     });
 
