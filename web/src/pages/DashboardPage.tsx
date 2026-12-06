@@ -10,6 +10,9 @@ import {
   Check,
   ArrowUpRight,
   ArrowLeft,
+  Fingerprint,
+  Mail,
+  LogOut,
 } from "lucide-react";
 import { BrandMark } from "@/components/BrandMark";
 import {
@@ -31,6 +34,22 @@ const NAV_ITEMS: Array<{ key: ViewKey; label: string; icon: typeof LayoutDashboa
   { key: "billing", label: "Plans & Billing", icon: CreditCard },
 ];
 
+interface ConsoleSession {
+  method: "passkey" | "email" | "sandbox";
+  identifier: string;
+}
+
+const AUTH_KEY = "signet_console_auth_v1";
+
+function loadSession(): ConsoleSession | null {
+  try {
+    const raw = localStorage.getItem(AUTH_KEY);
+    return raw ? (JSON.parse(raw) as ConsoleSession) : null;
+  } catch {
+    return null;
+  }
+}
+
 export function DashboardPage({
   store,
   updateStore,
@@ -40,6 +59,9 @@ export function DashboardPage({
   updateStore: (next: ConsoleStore) => void;
   navigate: (path: string) => void;
 }) {
+  const [session, setSession] = useState<ConsoleSession | null>(() => loadSession());
+  const [emailInput, setEmailInput] = useState("");
+  const [authErr, setAuthErr] = useState("");
   const [view, setView] = useState<ViewKey>("overview");
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [polName, setPolName] = useState("AI Agent Daily Limit");
@@ -52,6 +74,124 @@ export function DashboardPage({
   const [newAppName, setNewAppName] = useState("");
 
   const app = getActiveApp(store);
+
+  const saveSession = (next: ConsoleSession | null) => {
+    setSession(next);
+    try {
+      if (next) localStorage.setItem(AUTH_KEY, JSON.stringify(next));
+      else localStorage.removeItem(AUTH_KEY);
+    } catch {
+      // ignore storage error
+    }
+  };
+
+  const loginWithPasskey = async () => {
+    setAuthErr("");
+    try {
+      if (!window.PublicKeyCredential) {
+        throw new Error("Passkey not supported in this browser. Use email or sandbox mode.");
+      }
+      const challenge = crypto.getRandomValues(new Uint8Array(32));
+      const userId = crypto.getRandomValues(new Uint8Array(16));
+      await navigator.credentials.create({
+        publicKey: {
+          challenge,
+          rp: { name: "Signet Console", id: location.hostname },
+          user: { id: userId, name: "developer@signet.app", displayName: "Signet Developer" },
+          pubKeyCredParams: [{ type: "public-key", alg: -7 }],
+          authenticatorSelection: { residentKey: "preferred", userVerification: "required" },
+          timeout: 60000,
+        },
+      });
+      saveSession({ method: "passkey", identifier: "Hardware Passkey" });
+    } catch (e) {
+      setAuthErr(e instanceof Error ? e.message : "Passkey sign-in canceled.");
+    }
+  };
+
+  const loginWithEmail = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = emailInput.trim();
+    if (!cleaned || !cleaned.includes("@")) {
+      setAuthErr("Enter a valid work email address.");
+      return;
+    }
+    setAuthErr("");
+    saveSession({ method: "email", identifier: cleaned });
+  };
+
+  if (!session) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center bg-[#f7f7f5] px-5 py-12 text-[#0c0d10]">
+        <div className="w-full max-w-[400px] rounded-2xl border border-[#e6e6e1] bg-white p-8 shadow-[0_24px_64px_rgba(12,13,16,0.08)]">
+          <div className="mb-6 flex flex-col items-center text-center">
+            <BrandMark size={36} />
+            <h1 className="mt-4 font-[Space_Grotesk] text-[22px] font-bold tracking-[-0.02em]">
+              Sign in to Signet Console
+            </h1>
+            <p className="mt-1 text-[13.5px] text-[#4b5260]">
+              Manage your apps, login branding, and wallet policies.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={loginWithPasskey}
+            className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-[10px] bg-[#0c0d10] py-3 text-[14px] font-semibold text-white transition-opacity hover:opacity-90"
+          >
+            <Fingerprint className="h-4 w-4 text-[#5eead4]" />
+            Continue with Passkey
+          </button>
+
+          <div className="my-5 flex items-center gap-3 text-[12px] text-[#7d8594]">
+            <div className="h-px flex-1 bg-[#e6e6e1]" />
+            <span>or</span>
+            <div className="h-px flex-1 bg-[#e6e6e1]" />
+          </div>
+
+          <form onSubmit={loginWithEmail} className="grid gap-2.5">
+            <input
+              type="email"
+              value={emailInput}
+              onChange={(e) => setEmailInput(e.target.value)}
+              placeholder="you@company.com"
+              className="w-full rounded-[10px] border border-[#d2d2ca] px-3.5 py-2.5 text-[14px] outline-none focus:border-[#0c0d10]"
+            />
+            <button
+              type="submit"
+              className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-[10px] border border-[#d2d2ca] bg-white py-2.5 text-[13.5px] font-semibold text-[#0c0d10] hover:border-[#0c0d10]"
+            >
+              <Mail className="h-4 w-4" />
+              Continue with Email
+            </button>
+          </form>
+
+          {authErr && (
+            <div className="mt-3 rounded-lg bg-[#fdf2f2] px-3 py-2 text-[12.5px] font-medium text-[#c23934]">
+              {authErr}
+            </div>
+          )}
+
+          <div className="mt-6 flex items-center justify-between border-t border-[#e6e6e1] pt-4 text-[12.5px] text-[#7d8594]">
+            <button
+              type="button"
+              onClick={() => navigate("/")}
+              className="cursor-pointer hover:text-[#0c0d10]"
+            >
+              ← Back to Website
+            </button>
+            <button
+              type="button"
+              onClick={() => saveSession({ method: "sandbox", identifier: "Sandbox Developer" })}
+              className="cursor-pointer font-semibold text-[#0f766e] hover:underline"
+            >
+              Try Sandbox →
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   const patchApp = (patch: Partial<ConsoleApp>) => {
     const apps = store.apps.map((a) => (a.id === app.id ? { ...a, ...patch } : a));
@@ -199,6 +339,17 @@ const session = await signet.prepareAgentSession({
         </div>
 
         <div className="grid gap-1.5 border-t border-[#e6e6e1] pt-3.5 text-[12.5px]">
+          <div className="mb-1 flex items-center justify-between rounded-lg bg-[#f7f7f5] px-2.5 py-2">
+            <span className="truncate font-medium text-[#0c0d10]">{session.identifier}</span>
+            <button
+              type="button"
+              onClick={() => saveSession(null)}
+              title="Sign out"
+              className="cursor-pointer text-[#7d8594] hover:text-[#0c0d10]"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+            </button>
+          </div>
           <button
             type="button"
             onClick={() => navigate("/demo")}
