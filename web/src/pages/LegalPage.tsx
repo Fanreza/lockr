@@ -16,15 +16,15 @@ const LEGAL_DOCS: Record<
     sections: [
       {
         heading: "1. Scope of Service",
-        body: "Signet provides passkey authentication, embedded wallet software development kits, policy controls, and a developer management console. By accessing Signet or integrating our SDK into your application, you agree to these terms.",
+        body: "Lockr provides passkey authentication, embedded wallet software development kits, policy controls, and a developer management console. By accessing Lockr or integrating our SDK into your application, you agree to these terms.",
       },
       {
         heading: "2. Non-Custodial Architecture",
-        body: "Signet never holds, transmits, or recovers end-user private keys. Biometric credentials remain inside each user's hardware authenticator. You remain solely responsible for your application's business logic, compliance, and end-user support.",
+        body: "Lockr never holds, transmits, or recovers end-user private keys. Biometric credentials remain inside each user's hardware authenticator. You remain solely responsible for your application's business logic, compliance, and end-user support.",
       },
       {
         heading: "3. Accounts, API Credentials & Security",
-        body: "You are responsible for safeguarding your App Secret and rotating credentials immediately if compromise is suspected. Signet stores only cryptographic hashes of API secrets and cannot recover lost secret values.",
+        body: "You are responsible for safeguarding your App Secret and rotating credentials immediately if compromise is suspected. Lockr stores only cryptographic hashes of API secrets and cannot recover lost secret values.",
       },
       {
         heading: "4. Plans & Billing",
@@ -32,11 +32,11 @@ const LEGAL_DOCS: Record<
       },
       {
         heading: "5. Acceptable Use",
-        body: "You may not use Signet to facilitate illegal activity, phishing, unauthorized account access, or denial-of-service attacks. We reserve the right to suspend API access for verified abuse.",
+        body: "You may not use Lockr to facilitate illegal activity, phishing, unauthorized account access, or denial-of-service attacks. We reserve the right to suspend API access for verified abuse.",
       },
       {
         heading: "6. Limitation of Liability",
-        body: "Signet is provided on an 'as is' and 'as available' basis. To the maximum extent permitted by law, Signet is not liable for indirect, incidental, or consequential damages resulting from network downtime, third-party wallet behavior, or lost user devices.",
+        body: "Lockr is provided on an 'as is' and 'as available' basis. To the maximum extent permitted by law, Lockr is not liable for indirect, incidental, or consequential damages resulting from network downtime, third-party wallet behavior, or lost user devices.",
       },
     ],
   },
@@ -46,11 +46,11 @@ const LEGAL_DOCS: Record<
     sections: [
       {
         heading: "1. Information We Collect",
-        body: "When you create a Signet Console account, we collect your developer email address, application configuration metadata (app name, branding color, policy rules), and security audit events.",
+        body: "When you create a Lockr Console account, we collect your developer email address, application configuration metadata (app name, branding color, policy rules), and security audit events.",
       },
       {
         heading: "2. End-User Privacy",
-        body: "End-user biometric data (TouchID, FaceID, Windows Hello) never leaves the user's device and is never sent to Signet servers. Only public cryptographic keys and signed authorization proofs are processed.",
+        body: "End-user biometric data (TouchID, FaceID, Windows Hello) never leaves the user's device and is never sent to Lockr servers. Only public cryptographic keys and signed authorization proofs are processed.",
       },
       {
         heading: "3. How We Use Information",
@@ -72,7 +72,7 @@ const LEGAL_DOCS: Record<
     sections: [
       {
         heading: "1. Essential Cookies",
-        body: "Signet uses a strictly necessary HttpOnly session cookie (signet_session) to authenticate your Developer Console requests securely and protect against cross-site request forgery.",
+        body: "Lockr uses a strictly necessary HttpOnly session cookie (lockr_session) to authenticate your Developer Console requests securely and protect against cross-site request forgery.",
       },
       {
         heading: "2. Preference Storage",
@@ -80,7 +80,7 @@ const LEGAL_DOCS: Record<
       },
       {
         heading: "3. No Third-Party Ad Trackers",
-        body: "Signet does not load third-party advertising networks, cross-site tracking pixels, or behavioral profiling scripts.",
+        body: "Lockr does not load third-party advertising networks, cross-site tracking pixels, or behavioral profiling scripts.",
       },
     ],
   },
@@ -102,7 +102,7 @@ const LEGAL_DOCS: Record<
       },
       {
         heading: "4. Responsible Disclosure",
-        body: "If you discover a vulnerability in Signet's contracts, SDK, or console, please report it privately via our repository security advisory channel before public disclosure.",
+        body: "If you discover a vulnerability in Lockr's contracts, SDK, or console, please report it privately via our repository security advisory channel before public disclosure.",
       },
     ],
   },
@@ -129,14 +129,14 @@ export function LegalPage({
             className="inline-flex cursor-pointer items-center gap-2.5 font-[Plus_Jakarta_Sans] text-[18px] font-bold tracking-[-0.03em] text-white"
           >
             <BrandMark size={24} />
-            Signet
+            Lockr
           </button>
           <button
             type="button"
             onClick={() => navigate("/")}
             className="cursor-pointer text-[13.5px] font-medium text-[#94a3b8] hover:text-white"
           >
-            ← Back to Signet
+            ← Back to Lockr
           </button>
         </div>
       </header>

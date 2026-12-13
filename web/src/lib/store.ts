@@ -27,7 +27,7 @@ export interface ConsoleStore {
   apps: ConsoleApp[];
 }
 
-export const STORAGE_KEY = "signet_console_v1";
+export const STORAGE_KEY = "lockr_console_v1";
 
 export const randId = (prefix: string) =>
   `${prefix}_${Math.random().toString(36).slice(2, 10)}${Math.random().toString(36).slice(2, 6)}`;
@@ -43,11 +43,11 @@ export function loadConsoleStore(): ConsoleStore {
     // ignore storage parse error
   }
   return {
-    activeAppId: "sig_live_acme01",
+    activeAppId: "lk_live_acme01",
     apps: [
       {
-        id: "sig_live_acme01",
-        secret: "sig_sec_9f2a8b14c7e1",
+        id: "lk_live_acme01",
+        secret: "lk_sk_9f2a8b14c7e1",
         name: "Acme App",
         color: "#0c0d10",
         plan: "developer",
@@ -74,9 +74,32 @@ export function getActiveApp(store: ConsoleStore): ConsoleApp {
   return store.apps.find((a) => a.id === store.activeAppId) || store.apps[0];
 }
 
-// Live RPC client for the interactive Demo Wallet App
-const RPC = "https://rpc.latest.testnets.gno.land";
-export const VAULT_PATH = "gno.land/r/g1ww8skjy9zvn6wg4pcky8r6pktk3jmhw8xw0u38/signet/v4/vault";
+// Env-driven RPC client for Lockr on Gno.land (onyx-1 default, instant gnoland-1 switch)
+export const RPC =
+  (import.meta.env.VITE_GNO_RPC as string | undefined) || "https://gnoland-testnet-rpc.itrocket.net";
+export const CHAIN_ID =
+  (import.meta.env.VITE_GNO_CHAIN_ID as string | undefined) || "onyx-1";
+export const VAULT_PATH =
+  (import.meta.env.VITE_VAULT_PATH as string | undefined) ||
+  "gno.land/r/g19uas8z74emcj524csnt8ldpnwu2nltfa67t97x/lockr/v3/vault";
+export const GNOWEB_VAULT_URL =
+  (import.meta.env.VITE_GNOWEB_URL as string | undefined) ||
+  "https://onyx.testnets.gno.land/r/g19uas8z74emcj524csnt8ldpnwu2nltfa67t97x/lockr/v3/vault";
+
+function getRpcCandidates(): string[] {
+  const base = RPC.replace(/\/+$/, "");
+  if (base.includes("127.0.0.1") || base.includes("localhost")) {
+    return [base];
+  }
+  return Array.from(
+    new Set([
+      base,
+      "https://gnoland-testnet-rpc.itrocket.net",
+      "https://gno.rpc.testnet.cumulo.me",
+      "https://rpc.onyx.testnets.gno.land",
+    ])
+  );
+}
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
@@ -86,26 +109,99 @@ export const toHex = (buf: ArrayBuffer | Uint8Array): string =>
     .map((b) => b.toString(16).padStart(2, "0"))
     .join("");
 
-export async function qeval<T = unknown>(expr: string): Promise<T> {
+export async function fetchChainHeight(): Promise<number> {
+  for (const rpc of getRpcCandidates()) {
+    try {
+      const res = await fetch(`${rpc}/status`, { signal: AbortSignal.timeout(8_000) });
+      if (!res.ok) continue;
+      const j = await res.json();
+      const h = Number(j?.result?.sync_info?.latest_block_height || 0);
+      if (Number.isFinite(h) && h > 0) return h;
+    } catch {
+      // try next RPC
+    }
+  }
+  return 1000;
+}
+
+export async function qevalRaw(expr: string): Promise<string> {
   const dataHex = "0x" + toHex(enc.encode(`${VAULT_PATH}.${expr}`));
-  const res = await fetch(`${RPC}/abci_query?path=%22vm/qeval%22&data=${dataHex}`);
-  if (!res.ok) throw new Error(`RPC HTTP ${res.status}`);
-  const j = await res.json();
-  const b64: string = j?.result?.response?.ResponseBase?.Data || "";
-  if (!b64) throw new Error("Empty response");
-  const bin = atob(b64);
-  const bytes = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  const raw = dec.decode(bytes).trim();
+  let lastErr: unknown = null;
+  for (const rpc of getRpcCandidates()) {
+    try {
+      const res = await fetch(`${rpc}/abci_query?path=%22vm/qeval%22&data=${dataHex}`, {
+        signal: AbortSignal.timeout(8_000),
+      });
+      if (!res.ok) {
+        lastErr = new Error(`RPC HTTP ${res.status}`);
+        continue;
+      }
+      const j = await res.json();
+      const resp = j?.result?.response;
+      if (resp?.ResponseBase?.Error) {
+        throw new Error(resp?.ResponseBase?.Log || "Realm query failed");
+      }
+      const b64: string = resp?.ResponseBase?.Data || "";
+      if (!b64) throw new Error("Empty response");
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return dec.decode(bytes).trim();
+    } catch (err) {
+      if (err instanceof Error && (err.message.includes("Realm query failed") || err.message.includes("Empty response"))) {
+        throw err;
+      }
+      lastErr = err;
+    }
+  }
+  throw lastErr instanceof Error ? lastErr : new Error("All Gno RPC endpoints failed");
+}
+
+export async function qeval<T = unknown>(expr: string): Promise<T> {
+  const raw = await qevalRaw(expr);
   const m = raw.match(/^\((".*")\s+string\)$/s);
   return JSON.parse(m ? JSON.parse(m[1]) : raw) as T;
 }
 
+export async function qevalInt64(expr: string): Promise<number> {
+  const raw = await qevalRaw(expr);
+  const m = raw.match(/^\((-?\d+)\s+int64\)$/);
+  return m ? Number(m[1]) : 0;
+}
+
+export async function qevalString(expr: string): Promise<string> {
+  const raw = await qevalRaw(expr);
+  const m = raw.match(/^\((".*")\s+string\)$/s);
+  return m ? JSON.parse(m[1]) : raw;
+}
+
+export interface LiveStats {
+  accounts: number;
+  transactions: number;
+  totalVolumeUgnot: number;
+}
+
+export interface LiveSession {
+  keyId: string;
+  maxPerTx: number;
+  allowance: number;
+  spent: number;
+  expiryHeight: number;
+  nonce: number;
+  revoked: boolean;
+}
+
 export interface LiveAccount {
   id: string;
+  alg?: number;
+  rpId?: string;
   balanceUgnot: number;
+  nonce?: number;
+  lastSignCount?: number;
   guardianCount?: number;
   guardians?: string[];
-  audit?: Array<{ action: string; detail: string; height: number }>;
+  sessionCount?: number;
+  sessions?: LiveSession[];
+  audit?: Array<{ action: string; detail: string; height: number; signer?: string }>;
   history?: Array<{ action: string; detail: string; block: number }>;
 }

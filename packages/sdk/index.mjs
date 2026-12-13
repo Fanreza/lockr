@@ -1,8 +1,10 @@
 export const DEFAULT_CONFIG = {
-  rpcUrl: "https://rpc.latest.testnets.gno.land:443",
-  chainId: "onyx-1",
-  vaultPath: "gno.land/r/g1ww8skjy9zvn6wg4pcky8r6pktk3jmhw8xw0u38/signet/v4/vault",
-  gnowebUrl: "https://onyx.testnets.gno.land",
+  rpcUrl: process.env.LOCKR_RPC_URL || "https://gnoland-testnet-rpc.itrocket.net",
+  chainId: process.env.LOCKR_CHAIN_ID || "onyx-1",
+  vaultPath:
+    process.env.LOCKR_VAULT_PATH ||
+    "gno.land/r/g19uas8z74emcj524csnt8ldpnwu2nltfa67t97x/lockr/v3/vault",
+  gnowebUrl: process.env.LOCKR_GNOWEB_URL || "https://onyx.testnets.gno.land",
 };
 
 const utf8Encoder = new TextEncoder();
@@ -135,14 +137,14 @@ export function formatShellCommand(bin, args) {
   ].join(" ");
 }
 
-export class SignetClient {
+export class LockrClient {
   constructor(config = {}) {
     this.config = { ...DEFAULT_CONFIG, ...config };
   }
 
   async abciQuery(path, dataStr) {
     const url = `${this.config.rpcUrl}/abci_query?path="${encodeURIComponent(path)}"&data=0x${strToHex(dataStr)}`;
-    const res = await fetch(url);
+    const res = await fetch(url, { signal: AbortSignal.timeout(15_000) });
     if (!res.ok) throw new Error(`RPC HTTP ${res.status}`);
     const payload = await res.json();
     const resp = payload?.result?.response;
@@ -251,13 +253,13 @@ export function evaluatePolicy(policy, action = {}) {
   return { allowed: true };
 }
 
-export class SignetApp {
+export class LockrApp {
   constructor(options = {}) {
-    if (!options.appId) throw new Error("SignetApp requires an appId (e.g. sig_live_...)");
+    if (!options.appId) throw new Error("LockrApp requires an appId (e.g. lk_live_...)");
     this.appId = String(options.appId);
     this.loginMethods = options.loginMethods || ["passkey", "email", "wallet"];
     this.embeddedWallets = options.embeddedWallets || { createOnLogin: "users-without-wallets" };
-    this.client = new SignetClient(options.config);
+    this.client = new LockrClient(options.config);
     this.policies = new Map();
     (options.policies || []).forEach((p) => {
       const pol = createPolicy(p);
@@ -304,7 +306,7 @@ export class SignetApp {
   async loginWithHandle(handle) {
     const account = await this.client.getAccount(handle);
     const wallet = {
-      walletClientType: "signet",
+      walletClientType: "lockr",
       handle,
       balanceUgnot: account?.balanceUgnot ?? 0,
       hasGuardians: (account?.guardianCount ?? 0) > 0,
@@ -313,7 +315,7 @@ export class SignetApp {
     this._state = {
       ready: true,
       authenticated: true,
-      user: { id: `did:signet:${handle}`, handle, linkedAccounts: ["passkey"] },
+      user: { id: `did:lockr:${handle}`, handle, linkedAccounts: ["passkey"] },
       wallets: [wallet],
     };
     this._emit();
@@ -325,7 +327,7 @@ export class SignetApp {
     this._emit();
   }
 
-  async registerPasskey({ handle, rpName = "Signet App", rpId } = {}) {
+  async registerPasskey({ handle, rpName = "Lockr App", rpId } = {}) {
     if (typeof navigator === "undefined" || !navigator.credentials?.create) {
       throw new Error("WebAuthn is only available in browser contexts");
     }
@@ -399,14 +401,14 @@ export async function verifyWebhookSignature(payload, signatureHex, secret) {
   return diff === 0;
 }
 
-export class SignetServerClient {
+export class LockrServerClient {
   constructor(options = {}) {
     if (!options.appId || !options.appSecret) {
-      throw new Error("SignetServerClient requires appId and appSecret");
+      throw new Error("LockrServerClient requires appId and appSecret");
     }
     this.appId = String(options.appId);
     this.appSecret = String(options.appSecret);
-    this.client = new SignetClient(options.config);
+    this.client = new LockrClient(options.config);
     this.policies = new Map();
   }
 

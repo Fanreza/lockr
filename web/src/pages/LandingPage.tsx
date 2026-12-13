@@ -2,6 +2,7 @@ import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Fingerprint, Check, Copy, ArrowRight, ChevronDown } from "lucide-react";
 import { BrandMark } from "@/components/BrandMark";
+import { CHAIN_ID, GNOWEB_VAULT_URL } from "@/lib/store";
 
 type FlowKey = "create" | "sign";
 type LangKey = "ts" | "gno";
@@ -27,16 +28,16 @@ const FLOWS: Record<
     cta: "Continue with TouchID",
     doneTitle: "Wallet created",
     doneCta: "Open Live Demo",
-    ts: `import { SignetApp } from "@signet/sdk";
+    ts: `import { LockrApp } from "@lockr/sdk";
 
-const signet = new SignetApp({
-  appId: "sig_live_acme01",
+const lockr = new LockrApp({
+  appId: "lk_live_acme01",
   loginMethods: ["passkey", "email", "wallet"],
   embeddedWallets: { createOnLogin: "all-users" },
 });
 
-const { user, wallets } = await signet.loginWithHandle("alex");`,
-    gno: `import "gno.land/p/g1ww8skjy9zvn6wg4pcky8r6pktk3jmhw8xw0u38/signet/v3/p256"
+const { user, wallets } = await lockr.loginWithHandle("alex");`,
+    gno: `import "gno.land/p/g19uas8z74emcj524csnt8ldpnwu2nltfa67t97x/lockr/v2/p256"
 
 pk, ok := p256.ParsePubKey(rawPubBytes)
 comb, ok := p256.BuildCombTable(pk.X, pk.Y)`,
@@ -48,16 +49,16 @@ comb, ok := p256.BuildCombTable(pk.X, pk.Y)`,
     doneTitle: "Signature verified",
     doneCta: "Open Live Demo",
     payload: ["Request", "Sign payload"],
-    ts: `import { SignetApp } from "@signet/sdk";
+    ts: `import { LockrApp } from "@lockr/sdk";
 
-const signet = new SignetApp({ appId: "sig_live_acme01" });
+const lockr = new LockrApp({ appId: "lk_live_acme01" });
 
-const payload = await signet.prepareTransfer({
+const payload = await lockr.prepareTransfer({
   handle: "alex",
   to: recipient,
   amountUgnot: 500_000,
 });`,
-    gno: `import "gno.land/p/g1ww8skjy9zvn6wg4pcky8r6pktk3jmhw8xw0u38/signet/v3/webauthn"
+    gno: `import "gno.land/p/g19uas8z74emcj524csnt8ldpnwu2nltfa67t97x/lockr/v2/webauthn"
 
 parsed, err := webauthn.VerifyP256Assertion(
     nil, nil, userKey, assertion, opts,
@@ -74,7 +75,7 @@ const STEPS = [
   {
     num: "02",
     title: "Install the SDK",
-    desc: "Initialize Signet in your frontend or backend with a few lines of TypeScript.",
+    desc: "Initialize Lockr in your frontend or backend with a few lines of TypeScript.",
   },
   {
     num: "03",
@@ -104,59 +105,45 @@ const USE_CASES = [
 
 const PLANS = [
   {
-    name: "Developer",
+    name: "Open Source",
     price: "$0",
-    suffix: "/mo",
-    cap: "Up to 499 MAUs",
-    cta: "Start Free",
-    featured: false,
-    items: [
-      "Embedded passkey wallets",
-      "50,000 monthly signatures",
-      "Developer Console",
-      "Self-hosted SDK",
-    ],
-  },
-  {
-    name: "Core",
-    price: "$299",
-    suffix: "/mo",
-    cap: "Up to 2,499 MAUs",
-    cta: "Get Started",
+    suffix: " MIT",
+    cap: "Self-host realm + SDK",
+    cta: "Open Console",
     featured: true,
     items: [
-      "Custom modal branding",
-      "Policy controls",
-      "Server API keys",
-      "Webhooks & analytics",
+      "Pure-Gno NIST P-256 & Ed25519",
+      "O(log N) AVL vault storage",
+      "@lockr/sdk & MCP server",
+      "Zero protocol fees",
     ],
   },
   {
-    name: "Scale",
-    price: "$499",
-    suffix: "/mo",
-    cap: "Up to 9,999 MAUs",
-    cta: "Choose Scale",
-    featured: false,
-    items: [
-      "Higher signature limits",
-      "Team roles & permissions",
-      "Audit log retention",
-      "Priority support",
-    ],
-  },
-  {
-    name: "Enterprise",
-    price: "Custom",
+    name: "Hosted Relayer",
+    price: "Paymaster",
     suffix: "",
-    cap: "10,000+ MAUs",
-    cta: "Contact Sales",
+    cap: "Gasless Passkey UX",
+    cta: "Try Live Demo",
     featured: false,
     items: [
-      "Volume MAU pricing",
-      "Dedicated SLA",
-      "Enterprise SSO / SAML",
-      "Custom deployment",
+      "4-second TouchID / Hello tx",
+      "GNOT + GRC20 sponsorship",
+      "EIP-4337 relayer reimbursement",
+      "Per-IP & daily gas guards",
+    ],
+  },
+  {
+    name: "Custom Enterprise",
+    price: "Dedicated",
+    suffix: "",
+    cap: "High-volume dApps & games",
+    cta: "Configure Policies",
+    featured: false,
+    items: [
+      "Custom guardian timelocks",
+      "Session key policy engine",
+      "Dedicated RPC & relayer SLA",
+      "Mainnet deployment support",
     ],
   },
 ];
@@ -164,23 +151,23 @@ const PLANS = [
 const FAQS = [
   {
     q: "Do my users need a browser extension or seed phrase?",
-    a: "No. Users sign in with TouchID, FaceID, Windows Hello, or email, and their wallet is created automatically inside your app.",
+    a: "No. Users sign in with TouchID, FaceID, Windows Hello, or YubiKey, and their Smart Account is created automatically on Gno.land.",
   },
   {
-    q: "Is Signet custodial or non-custodial?",
-    a: "Non-custodial. End-user private keys remain inside their own device hardware authenticator. Signet never sees or stores user private keys.",
+    q: "Is Lockr custodial or non-custodial?",
+    a: "Non-custodial. End-user private keys remain inside their own device hardware authenticator. Lockr never sees or stores user private keys.",
   },
   {
-    q: "Can I self-host Signet instead of using the hosted cloud?",
-    a: "Yes. Start on Signet Cloud for instant setup, or install the open-source @signet/sdk and deploy on your own infrastructure anytime.",
+    q: "Can I self-host Lockr instead of using a hosted relayer?",
+    a: "Yes. Lockr's pure-Gno realms, @lockr/sdk, and gasless relayer handler are open source so any app can self-host on onyx-1 or gnoland-1.",
   },
   {
     q: "What happens if a user loses their phone or laptop?",
-    a: "Passkeys sync via Apple iCloud Keychain, Google Password Manager, or 1Password. Apps can also enable guardian recovery to rotate a wallet to a new device.",
+    a: "Passkeys sync via Apple iCloud Keychain, Google Password Manager, or 1Password. Accounts can also configure 2-of-N guardians for timelocked key rotation.",
   },
   {
-    q: "How is Monthly Active User (MAU) pricing calculated?",
-    a: "An MAU is any unique user who authenticates or signs at least once within a 30-day cycle. Your first 499 MAUs are free every month.",
+    q: "How do Session Keys work for AI agents and games?",
+    a: "A user signs once with their Passkey to register a scoped Ed25519 session key with per-tx cap, total allowance, and block expiry, enabling ~8M-gas transfers without repeated biometric prompts.",
   },
 ];
 
@@ -220,7 +207,7 @@ export function LandingPage({
             className="inline-flex cursor-pointer items-center gap-2.5 font-[Plus_Jakarta_Sans] text-[18px] font-bold tracking-[-0.03em] text-white"
           >
             <BrandMark size={24} />
-            Signet
+            Lockr
           </button>
 
           <nav className="hidden items-center gap-7 text-[14px] font-medium text-[#94a3b8] md:flex">
@@ -301,6 +288,26 @@ export function LandingPage({
               >
                 Try Live Demo
               </motion.button>
+            </motion.div>
+
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.45, delay: 0.2, ease: EASE }}
+              className="mt-7 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 border-t border-white/[0.08] pt-5 text-[13px] text-[#94a3b8]"
+            >
+              <span className="font-mono text-white/90">Pure-Gno NIST P-256 & Ed25519</span>
+              <span className="text-white/20">/</span>
+              <span className="font-mono">431M gas (5.96x speedup) · GNOT + GRC20</span>
+              <span className="text-white/20">/</span>
+              <a
+                href={GNOWEB_VAULT_URL}
+                target="_blank"
+                rel="noreferrer"
+                className="font-mono text-[#818cf8] transition-colors hover:text-white"
+              >
+                Live on {CHAIN_ID} →
+              </a>
             </motion.div>
           </div>
 
@@ -436,7 +443,7 @@ export function LandingPage({
               <div className="flex flex-col justify-between bg-[#0f1118] p-7">
                 <div>
                   <div className="mb-4 font-mono text-[12px] text-[#64748b]">
-                    {lang === "ts" ? "signet.ts" : "realm.gno"}
+                    {lang === "ts" ? "lockr.ts" : "realm.gno"}
                   </div>
                   <AnimatePresence mode="wait">
                     <motion.pre
@@ -452,7 +459,7 @@ export function LandingPage({
                   </AnimatePresence>
                 </div>
                 <div className="mt-6 flex items-center justify-between border-t border-white/[0.08] pt-4 font-mono text-[12px] text-[#64748b]">
-                  <span>npm install @signet/sdk</span>
+                  <span>npm install @lockr/sdk</span>
                   <button
                     type="button"
                     onClick={() => navigate("/dashboard")}
@@ -573,9 +580,9 @@ export function LandingPage({
       <section id="pricing" className="border-b border-white/[0.08] bg-[#0c0e14] py-22">
         <div className="mx-auto max-w-[1160px] px-7">
           <h2 className="mb-12 max-w-[560px] font-[Plus_Jakarta_Sans] text-[clamp(1.9rem,3.2vw,2.5rem)] font-bold leading-[1.12] tracking-[-0.03em] text-white">
-            Simple pricing that scales with your users.
+            Open-source protocol, deployable anywhere.
           </h2>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             {PLANS.map((p, idx) => (
               <motion.div
                 key={p.name}
@@ -705,7 +712,7 @@ export function LandingPage({
             <div className="col-span-2 md:col-span-1">
               <div className="inline-flex items-center gap-2.5 font-[Plus_Jakarta_Sans] text-[17px] font-bold text-white">
                 <BrandMark size={22} />
-                Signet
+                Lockr
               </div>
               <p className="mt-3 text-[13px] leading-[1.6] text-[#64748b]">
                 Wallet and passkey signing infrastructure for developers.
@@ -743,7 +750,7 @@ export function LandingPage({
           </div>
 
           <div className="mt-12 flex flex-wrap items-center justify-between gap-4 border-t border-white/[0.08] pt-6 text-[12.5px] text-[#64748b]">
-            <span>© 2026 Signet. All rights reserved.</span>
+            <span>© 2026 Lockr. All rights reserved.</span>
             <button
               type="button"
               onClick={onOpenCookies}

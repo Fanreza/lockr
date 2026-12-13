@@ -5,7 +5,7 @@ import tailwindcss from "@tailwindcss/vite";
 
 function localApiPlugin(): Plugin {
   return {
-    name: "signet-local-api",
+    name: "lockr-local-api",
     configureServer(server) {
       server.middlewares.use(async (req, res, next) => {
         const pathname = (req.url || "").split("?")[0];

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Signet v4 live deployment & end-to-end cryptographic proof runner for Gno.land (onyx-1).
+ * Lockr v4 live deployment & end-to-end cryptographic proof runner for Gno.land (onyx-1).
  *
  * Environment variables (never commit secrets):
  *   GNOKEY_BIN       Path to gnokey binary (default: "gnokey" on PATH)
@@ -22,17 +22,17 @@ const KEY_NAME = process.env.GNOKEY_ACCOUNT || "user-onyx";
 const PASSWORD = process.env.GNOKEY_PASSWORD || "";
 const CHAIN_ID = process.env.GNO_CHAIN_ID || "onyx-1";
 const RPC = process.env.GNO_RPC || "https://rpc.latest.testnets.gno.land";
-const NAMESPACE = process.env.SIGNET_NAMESPACE || "g1ww8skjy9zvn6wg4pcky8r6pktk3jmhw8xw0u38";
+const NAMESPACE = process.env.LOCKR_NAMESPACE || "g19uas8z74emcj524csnt8ldpnwu2nltfa67t97x";
 
-const P256_PATH = `gno.land/p/${NAMESPACE}/signet/v3/p256`;
-const WEBAUTHN_PATH = `gno.land/p/${NAMESPACE}/signet/v3/webauthn`;
-const VAULT_PATH = `gno.land/r/${NAMESPACE}/signet/v4/vault`;
-const DOMAIN = `signet:v4:${CHAIN_ID}:${VAULT_PATH}:`;
+const P256_PATH = `gno.land/p/${NAMESPACE}/lockr/v2/p256`;
+const WEBAUTHN_PATH = `gno.land/p/${NAMESPACE}/lockr/v2/webauthn`;
+const VAULT_PATH = `gno.land/r/${NAMESPACE}/lockr/v2/vault`;
+const DOMAIN = `lockr:v4:${CHAIN_ID}:${VAULT_PATH}:`;
 
 const BOB = "g1akeqsvhucjt8gf5yupyzjxsjd29wv8fayng37c";
 const CHARLIE = "g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5";
-const RPID = "signet.gno.land";
-const ORIGIN = "https://signet.gno.land";
+const RPID = "lockr.gno.land";
+const ORIGIN = "https://lockr.gno.land";
 
 if (!PASSWORD) {
   console.error("Error: GNOKEY_PASSWORD environment variable is required.");
@@ -136,13 +136,13 @@ function signEd25519Assertion(privKey, challengeBuf, signCount) {
 const mode = process.argv[2] || "--prove";
 
 if (mode === "--deploy") {
-  addPkg("gno/p/signet/p256", P256_PATH);
-  addPkg("gno/p/signet/webauthn", WEBAUTHN_PATH);
-  addPkg("gno/r/signet/vault", VAULT_PATH);
-  console.log("\nAll 3 Signet v4 packages deployed cleanly!");
+  addPkg("gno/p/lockr/p256", P256_PATH);
+  addPkg("gno/p/lockr/webauthn", WEBAUTHN_PATH);
+  addPkg("gno/r/lockr/vault", VAULT_PATH);
+  console.log("\nAll 3 Lockr v4 packages deployed cleanly!");
 } else if (mode === "--deploy-vault") {
-  addPkg("gno/r/signet/vault", VAULT_PATH);
-  console.log("\nSignet v4 vault deployed cleanly!");
+  addPkg("gno/r/lockr/vault", VAULT_PATH);
+  console.log("\nLockr v4 vault deployed cleanly!");
 } else {
   const ec = crypto.generateKeyPairSync("ec", { namedCurve: "prime256v1" });
   const ecSpki = ec.publicKey.export({ type: "spki", format: "der" });

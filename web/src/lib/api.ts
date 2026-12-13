@@ -128,6 +128,6 @@ export function generateLocalSecret(): { raw: string; prefix: string } {
   const body = Array.from(bytes)
     .map((b) => b.toString(16).padStart(2, "0"))
     .join("");
-  const raw = `sig_sec_${body}`;
+  const raw = `lk_sk_${body}`;
   return { raw, prefix: `${raw.slice(0, 14)}...${raw.slice(-4)}` };
 }

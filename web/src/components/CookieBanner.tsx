@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 
-const CONSENT_KEY = "signet_cookie_consent_v1";
+const CONSENT_KEY = "lockr_cookie_consent_v1";
 
 export function CookieBanner({
   navigate,

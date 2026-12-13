@@ -1,4 +1,4 @@
-export interface SignetConfig {
+export interface LockrConfig {
   rpcUrl?: string;
   chainId?: string;
   vaultPath?: string;
@@ -12,7 +12,7 @@ export interface AuditEntry {
   signer: string;
 }
 
-export interface SignetAccount {
+export interface LockrAccount {
   id: string;
   rpId: string;
   origin: string;
@@ -32,13 +32,13 @@ export interface SignetAccount {
   audit: AuditEntry[];
 }
 
-export interface SignetStats {
+export interface LockrStats {
   accounts: number;
   transactions: number;
   totalVolumeUgnot: number;
 }
 
-export const DEFAULT_CONFIG: Required<SignetConfig>;
+export const DEFAULT_CONFIG: Required<LockrConfig>;
 
 export function extractP256PublicKeyFromSPKI(spkiInput: ArrayBuffer | Uint8Array): string;
 
@@ -66,21 +66,21 @@ export function buildGnokeyCallArgs(params: {
   gasWanted?: string | number;
   gasFee?: string;
   keyName?: string;
-  config?: SignetConfig;
+  config?: LockrConfig;
 }): string[];
 
 export function formatShellCommand(bin: string, args: string[]): string;
 
-export class SignetClient {
-  config: Required<SignetConfig>;
-  constructor(config?: SignetConfig);
+export class LockrClient {
+  config: Required<LockrConfig>;
+  constructor(config?: LockrConfig);
   abciQuery(path: string, dataStr: string): Promise<string>;
   qeval(expr: string): Promise<string>;
   getDomainPrefix(): Promise<string>;
-  getStats(): Promise<SignetStats>;
-  listAccounts(): Promise<SignetAccount[]>;
-  listAccountsPaginated(offset?: number, limit?: number): Promise<SignetAccount[]>;
-  getAccount(accountId: string): Promise<SignetAccount | null>;
+  getStats(): Promise<LockrStats>;
+  listAccounts(): Promise<LockrAccount[]>;
+  listAccountsPaginated(offset?: number, limit?: number): Promise<LockrAccount[]>;
+  getAccount(accountId: string): Promise<LockrAccount | null>;
   computeTransferChallenge(accountId: string, toAddr: string, amountUgnot: number, memo?: string): Promise<string>;
   computeBatchTransferChallenge(accountId: string, recipientsCSV: string, amountsCSV: string, memo?: string): Promise<string>;
   computeSessionAddChallenge(accountId: string, keyId: string, edPubHex: string, maxPerTx: number, allowance: number, expiryHeight: number): Promise<string>;
@@ -90,7 +90,7 @@ export class SignetClient {
   renderVault(path?: string): Promise<string>;
 }
 
-export interface SignetPolicy {
+export interface LockrPolicy {
   id: string;
   name: string;
   maxPerTxUgnot: number;
@@ -105,33 +105,33 @@ export interface PolicyEvaluation {
   reason?: string;
 }
 
-export function createPolicy(policy?: Partial<SignetPolicy>): SignetPolicy;
+export function createPolicy(policy?: Partial<LockrPolicy>): LockrPolicy;
 export function evaluatePolicy(
-  policy: SignetPolicy | undefined,
+  policy: LockrPolicy | undefined,
   action?: { to?: string; amountUgnot?: number; spentSoFarUgnot?: number; currentHeight?: number }
 ): PolicyEvaluation;
 
-export class SignetApp {
+export class LockrApp {
   appId: string;
-  client: SignetClient;
+  client: LockrClient;
   constructor(options: {
     appId: string;
     loginMethods?: string[];
     embeddedWallets?: { createOnLogin?: "all-users" | "users-without-wallets" | "off" };
-    policies?: Array<Partial<SignetPolicy>>;
-    config?: SignetConfig;
+    policies?: Array<Partial<LockrPolicy>>;
+    config?: LockrConfig;
   });
   getState(): {
     appId: string;
     ready: boolean;
     authenticated: boolean;
     user: { id: string; handle: string; linkedAccounts: string[] } | null;
-    wallets: Array<{ walletClientType: "signet"; handle: string; balanceUgnot: number; hasGuardians: boolean; sessionCount: number }>;
+    wallets: Array<{ walletClientType: "lockr"; handle: string; balanceUgnot: number; hasGuardians: boolean; sessionCount: number }>;
   };
-  subscribe(listener: (state: ReturnType<SignetApp["getState"]>) => void): () => void;
-  attachPolicy(policy: Partial<SignetPolicy>): SignetPolicy;
+  subscribe(listener: (state: ReturnType<LockrApp["getState"]>) => void): () => void;
+  attachPolicy(policy: Partial<LockrPolicy>): LockrPolicy;
   checkPolicy(policyId: string, action: { to?: string; amountUgnot?: number; spentSoFarUgnot?: number; currentHeight?: number }): PolicyEvaluation;
-  loginWithHandle(handle: string): Promise<ReturnType<SignetApp["getState"]>>;
+  loginWithHandle(handle: string): Promise<ReturnType<LockrApp["getState"]>>;
   logout(): void;
   registerPasskey(params: { handle: string; rpName?: string; rpId?: string }): Promise<{ handle: string; credentialIdHex: string; pubKeyHex: string }>;
   prepareTransfer(params: { handle: string; to: string; amountUgnot: number; memo?: string; policyId?: string }): Promise<{ handle: string; to: string; amountUgnot: number; memo: string; challengeHex: string }>;
@@ -142,20 +142,20 @@ export class SignetApp {
 export function signWebhookPayload(payload: unknown, secret: string): Promise<string>;
 export function verifyWebhookSignature(payload: unknown, signatureHex: string, secret: string): Promise<boolean>;
 
-export class SignetServerClient {
+export class LockrServerClient {
   appId: string;
-  client: SignetClient;
-  constructor(options: { appId: string; appSecret: string; config?: SignetConfig });
-  attachPolicy(policy: Partial<SignetPolicy>): SignetPolicy;
-  getWallet(handle: string): Promise<SignetAccount | null>;
-  listWallets(offset?: number, limit?: number): Promise<SignetAccount[]>;
+  client: LockrClient;
+  constructor(options: { appId: string; appSecret: string; config?: LockrConfig });
+  attachPolicy(policy: Partial<LockrPolicy>): LockrPolicy;
+  getWallet(handle: string): Promise<LockrAccount | null>;
+  listWallets(offset?: number, limit?: number): Promise<LockrAccount[]>;
   prepareAgentSession(params: {
     accountId: string;
     keyId: string;
     edPubHex: string;
     policyId?: string;
     expiryHeight: number;
-  }): Promise<{ appId: string; accountId: string; keyId: string; policy: SignetPolicy; challengeHex: string }>;
+  }): Promise<{ appId: string; accountId: string; keyId: string; policy: LockrPolicy; challengeHex: string }>;
   prepareRevokeSession(params: { accountId: string; keyId: string }): Promise<{ appId: string; accountId: string; keyId: string; challengeHex: string }>;
   verifyWebhook(payload: unknown, signatureHex: string): Promise<boolean>;
 }

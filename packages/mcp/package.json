@@ -1,9 +1,9 @@
 {
-  "name": "@signet/mcp",
+  "name": "@lockr/mcp",
   "version": "4.0.0",
   "type": "module",
   "bin": {
-    "signet-mcp": "./server.mjs"
+    "lockr-mcp": "./server.mjs"
   },
   "scripts": {
     "test": "node --test mcp.test.mjs"

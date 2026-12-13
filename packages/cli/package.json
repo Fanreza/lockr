@@ -1,8 +1,8 @@
 {
-  "name": "@signet/cli",
+  "name": "@lockr/cli",
   "version": "4.0.0",
   "type": "module",
   "bin": {
-    "signet": "./bin/signet.mjs"
+    "lockr": "./bin/lockr.mjs"
   }
 }

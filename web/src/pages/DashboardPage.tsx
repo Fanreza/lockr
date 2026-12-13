@@ -6,7 +6,10 @@ import { BrandMark } from "@/components/BrandMark";
 import {
   ConsoleApp,
   ConsoleStore,
+  GNOWEB_VAULT_URL,
+  LiveStats,
   getActiveApp,
+  qeval,
   randId,
 } from "@/lib/store";
 import {
@@ -41,7 +44,7 @@ interface ConsoleSession {
   identifier: string;
 }
 
-const AUTH_KEY = "signet_console_auth_v1";
+const AUTH_KEY = "lockr_console_auth_v1";
 
 function loadSession(): ConsoleSession | null {
   try {
@@ -82,6 +85,7 @@ export function DashboardPage({
   const [agentMsg, setAgentMsg] = useState("");
   const [creatingApp, setCreatingApp] = useState(false);
   const [newAppName, setNewAppName] = useState("");
+  const [liveStats, setLiveStats] = useState<LiveStats | null>(null);
 
   const app = getActiveApp(store);
 
@@ -92,8 +96,8 @@ export function DashboardPage({
     let remote = await fetchWorkspace();
     if (!remote) {
       const firstApp: ConsoleApp = {
-        id: randId("sig_live"),
-        secret: "sig_sec_...",
+        id: randId("lk_live"),
+        secret: "lk_sk_...",
         name: "My App",
         color: "#6366f1",
         plan: "developer",
@@ -116,8 +120,12 @@ export function DashboardPage({
   useEffect(() => {
     let active = true;
     (async () => {
-      const auth = await getAuthSession();
+      const [auth, stats] = await Promise.all([
+        getAuthSession(),
+        qeval<LiveStats>("GetStatsJSON()").catch(() => null),
+      ]);
       if (!active) return;
+      if (stats) setLiveStats(stats);
       setCloudConfigured(auth.configured);
       if (auth.user) {
         await hydrateCloudWorkspace(auth.user.id, auth.user.email);
@@ -153,8 +161,8 @@ export function DashboardPage({
       await navigator.credentials.create({
         publicKey: {
           challenge,
-          rp: { name: "Signet Console", id: location.hostname },
-          user: { id: userId, name: "developer@signet.app", displayName: "Signet Developer" },
+          rp: { name: "Lockr Console", id: location.hostname },
+          user: { id: userId, name: "developer@lockr.app", displayName: "Lockr Developer" },
           pubKeyCredParams: [{ type: "public-key", alg: -7 }],
           authenticatorSelection: { residentKey: "preferred", userVerification: "required" },
           timeout: 60000,
@@ -222,7 +230,7 @@ export function DashboardPage({
           <div className="mb-6 flex flex-col items-center text-center">
             <BrandMark size={36} />
             <h1 className="mt-4 font-[Plus_Jakarta_Sans] text-[22px] font-bold tracking-[-0.02em] text-white">
-              Sign in to Signet Console
+              Sign in to Lockr Console
             </h1>
             <p className="mt-1 text-[13.5px] text-[#94a3b8]">
               Manage your apps, login branding, and wallet policies.
@@ -284,7 +292,7 @@ export function DashboardPage({
                 className="mt-0.5 cursor-pointer text-center text-[12.5px] font-medium text-[#94a3b8] hover:text-white"
               >
                 {authMode === "signin"
-                  ? "New to Signet? Create an account"
+                  ? "New to Lockr? Create an account"
                   : "Already have an account? Sign in"}
               </button>
             )}
@@ -332,7 +340,7 @@ export function DashboardPage({
     if (!trimmed) return;
     const localSec = generateLocalSecret();
     const nextApp: ConsoleApp = {
-      id: randId("sig_live"),
+      id: randId("lk_live"),
       secret: localSec.prefix,
       name: trimmed,
       color: "#6366f1",
@@ -379,9 +387,9 @@ export function DashboardPage({
     .map(([k]) => `'${k}'`)
     .join(", ");
 
-  const sdkSnippet = `import { SignetApp } from "@signet/sdk";
+  const sdkSnippet = `import { LockrApp } from "@lockr/sdk";
 
-export const signet = new SignetApp({
+export const lockr = new LockrApp({
   appId: "${app.id}",
   loginMethods: [${enabledMethods || "'passkey'"}],
   embeddedWallets: {
@@ -389,14 +397,14 @@ export const signet = new SignetApp({
   }
 });`;
 
-  const agentSnippet = `import { SignetServerClient } from "@signet/sdk";
+  const agentSnippet = `import { LockrServerClient } from "@lockr/sdk";
 
-const signet = new SignetServerClient({
+const lockr = new LockrServerClient({
   appId: "${app.id}",
-  appSecret: process.env.SIGNET_APP_SECRET!,
+  appSecret: process.env.LOCKR_APP_SECRET!,
 });
 
-const session = await signet.prepareAgentSession({
+const session = await lockr.prepareAgentSession({
   accountId: "alex",
   keyId: "${agentName || "agent-1"}",
   policyId: "${app.policies[0]?.id || "pol_default"}",
@@ -421,7 +429,7 @@ const session = await signet.prepareAgentSession({
             className="inline-flex cursor-pointer items-center gap-2.5 px-1.5 py-1 font-[Plus_Jakarta_Sans] text-[17px] font-bold tracking-[-0.02em] text-white"
           >
             <BrandMark size={22} />
-            Signet Console
+            Lockr Console
           </button>
 
           <div className="mt-3.5 flex gap-1.5">
@@ -538,19 +546,29 @@ const session = await signet.prepareAgentSession({
             <Skeleton loading={loadingWorkspace} id="console-overview">
               <div className="mb-5 grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
                 <div className="rounded-xl border border-white/[0.08] bg-[#11131a] p-5">
-                  <div className="text-[12.5px] font-medium text-[#94a3b8]">Monthly Active Users</div>
-                  <div className="mt-1.5 font-[Plus_Jakarta_Sans] text-[26px] font-bold tracking-[-0.03em] tabular-nums text-white">142</div>
+                  <div className="text-[12.5px] font-medium text-[#94a3b8]">On-Chain Smart Accounts</div>
+                  <div className="mt-1.5 font-[Plus_Jakarta_Sans] text-[26px] font-bold tracking-[-0.03em] tabular-nums text-white">
+                    {liveStats ? liveStats.accounts : "..."}
+                  </div>
+                  <div className="mt-0.5 text-[12px] text-[#64748b]">
+                    <a href={GNOWEB_VAULT_URL} target="_blank" rel="noreferrer" className="text-[#818cf8] hover:underline">
+                      Live onyx-1 vault →
+                    </a>
+                  </div>
+                </div>
+                <div className="rounded-xl border border-white/[0.08] bg-[#11131a] p-5">
+                  <div className="text-[12.5px] font-medium text-[#94a3b8]">Verified Vault Txs</div>
+                  <div className="mt-1.5 font-[Plus_Jakarta_Sans] text-[26px] font-bold tracking-[-0.03em] tabular-nums text-white">
+                    {liveStats ? liveStats.transactions : "..."}
+                  </div>
+                  <div className="mt-0.5 text-[12px] text-[#64748b]">ES256 P-256 & Ed25519</div>
+                </div>
+                <div className="rounded-xl border border-white/[0.08] bg-[#11131a] p-5">
+                  <div className="text-[12.5px] font-medium text-[#94a3b8]">Settled Volume</div>
+                  <div className="mt-1.5 font-[Plus_Jakarta_Sans] text-[26px] font-bold tracking-[-0.03em] tabular-nums text-white">
+                    {liveStats ? `${(liveStats.totalVolumeUgnot / 1e6).toFixed(2)} GNOT` : "..."}
+                  </div>
                   <div className="mt-0.5 text-[12px] text-[#64748b]">{mauCapLabel}</div>
-                </div>
-                <div className="rounded-xl border border-white/[0.08] bg-[#11131a] p-5">
-                  <div className="text-[12.5px] font-medium text-[#94a3b8]">Embedded Wallets</div>
-                  <div className="mt-1.5 font-[Plus_Jakarta_Sans] text-[26px] font-bold tracking-[-0.03em] tabular-nums text-white">138</div>
-                  <div className="mt-0.5 text-[12px] text-[#64748b]">97% created via Passkey</div>
-                </div>
-                <div className="rounded-xl border border-white/[0.08] bg-[#11131a] p-5">
-                  <div className="text-[12.5px] font-medium text-[#94a3b8]">Monthly Signatures</div>
-                  <div className="mt-1.5 font-[Plus_Jakarta_Sans] text-[26px] font-bold tracking-[-0.03em] tabular-nums text-white">4,820</div>
-                  <div className="mt-0.5 text-[12px] text-[#64748b]">of 50,000 included</div>
                 </div>
                 <div className="rounded-xl border border-white/[0.08] bg-[#11131a] p-5">
                   <div className="text-[12.5px] font-medium text-[#94a3b8]">Active Policies</div>

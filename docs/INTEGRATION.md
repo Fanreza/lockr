@@ -1,4 +1,4 @@
-# Signet Developer Integration Guide
+# Lockr Developer Integration Guide
 
 Integrate native NIST P-256 (`secp256r1`) signature verification and W3C WebAuthn / Passkey authentication (TouchID, FaceID, Windows Hello, Android Keystore, YubiKey) into any Gno.land realm in under 15 lines of code.
 
@@ -6,10 +6,10 @@ Integrate native NIST P-256 (`secp256r1`) signature verification and W3C WebAuth
 
 ## 1. Verify Any NIST P-256 Signature in a Gno Realm
 
-Import `p/signet/v3/p256` directly on `onyx-1` (no external dependencies, zero `math/big` needed):
+Import `p/lockr/v1/p256` directly on `onyx-1` (no external dependencies, zero `math/big` needed):
 
 ```go
-import "gno.land/p/g1ww8skjy9zvn6wg4pcky8r6pktk3jmhw8xw0u38/signet/v3/p256"
+import "gno.land/p/g19uas8z74emcj524csnt8ldpnwu2nltfa67t97x/lockr/v1/p256"
 
 // Parse 33-byte compressed (0x02/0x03), 65-byte uncompressed (0x04), or 64-byte raw key:
 pk, ok := p256.ParsePubKey(rawPubBytes)
@@ -28,10 +28,10 @@ valid := p256.VerifyDERWithComb(comb, sha256Digest[:], derSigBytes)
 
 ## 2. Gate Any Gno Realm Function with TouchID / Windows Hello
 
-Import `p/signet/v3/webauthn` (see full working example in [`gno/r/signet/examples/passkey_gate`](../gno/r/signet/examples/passkey_gate/gate.gno)):
+Import `p/lockr/v1/webauthn` (see full working example in [`gno/r/lockr/examples/passkey_gate`](../gno/r/lockr/examples/passkey_gate/gate.gno)):
 
 ```go
-import "gno.land/p/g1ww8skjy9zvn6wg4pcky8r6pktk3jmhw8xw0u38/signet/v3/webauthn"
+import "gno.land/p/g19uas8z74emcj524csnt8ldpnwu2nltfa67t97x/lockr/v1/webauthn"
 
 parsed, err := webauthn.VerifyP256Assertion(nil, nil, ownerComb, webauthn.Assertion{
     AuthenticatorData: authDataBytes,
@@ -57,20 +57,20 @@ if parsed.SignCount > 0 || lastSignCount > 0 {
 
 ---
 
-## 3. Browser / Node.js SDK (`@signet/sdk`)
+## 3. Browser / Node.js SDK (`@lockr/sdk`)
 
 Zero-dependency ESM with full TypeScript declarations (`index.d.ts`) and cross-platform Web Crypto / UTF-8 support:
 
 ```ts
 import {
-  SignetClient,
+  LockrClient,
   extractP256PublicKeyFromSPKI,
   buildAdenaContractMessage,
-} from "@signet/sdk";
+} from "@lockr/sdk";
 
-const signet = new SignetClient();
-const domain = await signet.getDomainPrefix();
-const alice = await signet.getAccount("alice");
+const lockr = new LockrClient();
+const domain = await lockr.getDomainPrefix();
+const alice = await lockr.getAccount("alice");
 
 // Extract and validate 91-byte P-256 SPKI key from navigator.credentials.create():
 const pubKeyHex = extractP256PublicKeyFromSPKI(cred.response.getPublicKey());
@@ -89,15 +89,15 @@ const msg = buildAdenaContractMessage({
 
 ```bash
 # CLI: inspect live onyx-1 vault or build shell-safe relayer tx
-node packages/cli/bin/signet.mjs stats
-node packages/cli/bin/signet.mjs account alice
-node packages/cli/bin/signet.mjs challenge alice g1akeqsvhucjt8gf5yupyzjxsjd29wv8fayng37c 500000 coffee
+node packages/cli/bin/lockr.mjs stats
+node packages/cli/bin/lockr.mjs account alice
+node packages/cli/bin/lockr.mjs challenge alice g1akeqsvhucjt8gf5yupyzjxsjd29wv8fayng37c 500000 coffee
 ```
 
 ```json
 {
   "mcpServers": {
-    "signet": {
+    "lockr": {
       "command": "node",
       "args": ["packages/mcp/server.mjs"]
     }

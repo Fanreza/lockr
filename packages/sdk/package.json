@@ -1,5 +1,5 @@
 {
-  "name": "@signet/sdk",
+  "name": "@lockr/sdk",
   "version": "4.0.0",
   "type": "module",
   "main": "./index.mjs",

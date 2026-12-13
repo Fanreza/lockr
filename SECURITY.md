@@ -1,10 +1,10 @@
-# Signet v4 Security Architecture & Threat Model
+# Lockr v4 Security Architecture & Threat Model
 
-This document details the cryptographic guarantees, fail-closed WebAuthn verification rules, and smart-account invariants enforced on-chain by Signet v4 (`p/signet/v3/p256`, `p/signet/v3/webauthn`, and `r/signet/v4/vault`).
+This document details the cryptographic guarantees, fail-closed WebAuthn verification rules, and smart-account invariants enforced on-chain by Lockr v4 (`p/lockr/v1/p256`, `p/lockr/v1/webauthn`, and `r/lockr/v1/vault`).
 
 ---
 
-## 1. Pure-Gno NIST P-256 (`p/signet/v3/p256`)
+## 1. Pure-Gno NIST P-256 (`p/lockr/v1/p256`)
 
 - **Curve Membership & Infinity Guards:** `ParseUncompressedPubKey` and `IsOnCurveBytes` reject `x >= P`, `y >= P`, point at infinity `(0, 0)`, invalid SEC1 prefixes, and any point failing `y^2 == x^3 - 3x + b (mod P)`.
 - **Uninitialized `CombTable` Guard:** `VerifyWithComb` rejects both `nil` and uninitialized zero-value `&CombTable{}` (`pts[1] == (0, 0)`). `CombTable.pts` is unexported, preventing forged tables.
@@ -15,7 +15,7 @@ This document details the cryptographic guarantees, fail-closed WebAuthn verific
 
 ---
 
-## 2. Fail-Closed W3C WebAuthn / FIDO2 Verification (`p/signet/v3/webauthn`)
+## 2. Fail-Closed W3C WebAuthn / FIDO2 Verification (`p/lockr/v1/webauthn`)
 
 - **Fail-Closed Parameter Validation:** Empty `ExpectedRPID`, empty `ExpectedOrigin`, or empty `ExpectedChallenge` are strictly rejected with explicit errors (never silently skipped).
 - **Strict Top-Level JSON Scanner:** `parseClientDataObject` walks `clientDataJSON` in a single pass, enforcing:
@@ -27,10 +27,10 @@ This document details the cryptographic guarantees, fail-closed WebAuthn verific
 
 ---
 
-## 3. Smart Account Vault Invariants (`r/signet/v4/vault`)
+## 3. Smart Account Vault Invariants (`r/lockr/v1/vault`)
 
 1. **Cross-Realm Deposit / Drain Protection:** Both `CreateAccount` and `Deposit` strictly enforce `cur.Previous().IsUserCall()` before reading `unsafe.OriginSend()`.
-2. **Dynamic Chain-ID & Realm-Path Domain Separation:** `init(cur realm)` captures `cur.PkgPath()` and `runtime.ChainID()` dynamically (zero hardcoded namespace paths), prefixing every Passkey challenge and session message with `signet:v4:<chainID>:<pkgPath>:`.
+2. **Dynamic Chain-ID & Realm-Path Domain Separation:** `init(cur realm)` captures `cur.PkgPath()` and `runtime.ChainID()` dynamically (zero hardcoded namespace paths), prefixing every Passkey challenge and session message with `lockr:v4:<chainID>:<pkgPath>:`.
 3. **Hardware Clone Detection (`SignCount` Rollback Protection):** Once `acct.LastSignCount > 0`, any subsequent assertion with `parsed.SignCount <= acct.LastSignCount` (including `0`) panics immediately.
 4. **Canonical Batch & Key Normalization:**
    - `parseStrictBatch` canonicalizes whitespace identically in both `ComputeBatchTransferChallengeHex` and `ExecuteBatchTransfer`.
@@ -47,8 +47,8 @@ This document details the cryptographic guarantees, fail-closed WebAuthn verific
 
 ## 4. Automated Test Coverage
 
-- **26 Pure-Gno Tests (`gno test -v ./...`):**
-  - `p/signet/v3/p256` (9 tests): field arithmetic, RFC 6979 A.2.5, `z >= N`, `Q == -G`, Wycheproof-style scalar/curve/DER edge rejections, `CombTable` equivalence, `VerifyDERLowSWithComb`, and zero-`CombTable` rejection.
-  - `p/signet/v3/webauthn` (8 tests): fail-closed empty RPID/Origin/Challenge, `crossOrigin:true`, duplicate keys, nested object spoofing, unicode escapes, trailing garbage, phishing RP ID/origin, missing UP/UV, full ES256 & Ed25519 assertions.
-  - `r/signet/v4/vault` (9 suites, 55+ assertions): full ES256 & Ed25519 lifecycles, whitespace-canonicalized batch transfers, cross-realm drain attacks, nonce replay, `SignCount` rollback to 0 & equal, `crossOrigin:true`, domain separation, session caps/allowance/block-height expiry via `testing.SkipHeights`/revocation/auto-revoke on `ExecuteRecovery`, 64/65-byte guardian vote merge, premature `ExecuteRecovery` timelock rejection, **timelock-reset griefing immunity**, `CancelRecovery` aborting queued recovery, ES256 key rotation + post-rotation ES256 transfer, Markdown injection rejection, and paginated queries.
-- **Live Integration Tests:** `packages/sdk/sdk.test.mjs` (6 tests, browser-compatible UTF-8/base64 + SPKI OID validation) and `packages/mcp/mcp.test.mjs` (full 7-tool + `initialize` + error suite) verified against live `onyx-1`.
+- **32 Pure-Gno Tests (including Wycheproof NIST P-256 DER malleability, scalar boundary, and off-curve negative suite) (`gno test -v ./...`):**
+  - `p/lockr/v1/p256` (9 tests): field arithmetic, RFC 6979 A.2.5, `z >= N`, `Q == -G`, Wycheproof-style scalar/curve/DER edge rejections, `CombTable` equivalence, `VerifyDERLowSWithComb`, and zero-`CombTable` rejection.
+  - `p/lockr/v1/webauthn` (8 tests): fail-closed empty RPID/Origin/Challenge, `crossOrigin:true`, duplicate keys, nested object spoofing, unicode escapes, trailing garbage, phishing RP ID/origin, missing UP/UV, full ES256 & Ed25519 assertions.
+  - `r/lockr/v1/vault` (9 suites, 55+ assertions): full ES256 & Ed25519 lifecycles, whitespace-canonicalized batch transfers, cross-realm drain attacks, nonce replay, `SignCount` rollback to 0 & equal, `crossOrigin:true`, domain separation, session caps/allowance/block-height expiry via `testing.SkipHeights`/revocation/auto-revoke on `ExecuteRecovery`, 64/65-byte guardian vote merge, premature `ExecuteRecovery` timelock rejection, **timelock-reset griefing immunity**, `CancelRecovery` aborting queued recovery, ES256 key rotation + post-rotation ES256 transfer, Markdown injection rejection, and paginated queries.
+- **Live Integration Tests:** `packages/sdk/sdk.test.mjs` (7 tests, browser-compatible UTF-8/base64 + SPKI OID validation) and `packages/mcp/mcp.test.mjs` (full 7-tool + `initialize` + error suite) verified against live `onyx-1`.

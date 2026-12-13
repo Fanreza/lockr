@@ -1,33 +1,48 @@
-import test from "node:test";
+import test, { after, before } from "node:test";
 import assert from "node:assert/strict";
-import {
-  SignetClient,
-  SignetApp,
-  SignetServerClient,
-  createPolicy,
-  evaluatePolicy,
-  signWebhookPayload,
-  verifyWebhookSignature,
-  extractP256PublicKeyFromSPKI,
-  buildAdenaContractMessage,
-  buildGnokeyCallArgs,
-} from "./index.mjs";
+import { startMockAbciServer } from "./test-mock-rpc.mjs";
 
-const client = new SignetClient();
+let mockServer = null;
+let client;
+let LockrApp, LockrServerClient, createPolicy, evaluatePolicy, signWebhookPayload, verifyWebhookSignature, extractP256PublicKeyFromSPKI, buildAdenaContractMessage, buildGnokeyCallArgs;
 
-test("getDomainPrefix returns onyx-1 v4 domain separation prefix", async () => {
-  const dom = await client.getDomainPrefix();
-  assert.ok(dom.startsWith("signet:v4:onyx-1:"), `unexpected domain prefix: ${dom}`);
+before(async () => {
+  if (!process.env.LOCKR_RPC_URL) {
+    mockServer = await startMockAbciServer();
+    process.env.LOCKR_RPC_URL = mockServer.url;
+  }
+  const mod = await import("./index.mjs");
+  client = new mod.LockrClient({ rpcUrl: process.env.LOCKR_RPC_URL });
+  LockrApp = mod.LockrApp;
+  LockrServerClient = mod.LockrServerClient;
+  createPolicy = mod.createPolicy;
+  evaluatePolicy = mod.evaluatePolicy;
+  signWebhookPayload = mod.signWebhookPayload;
+  verifyWebhookSignature = mod.verifyWebhookSignature;
+  extractP256PublicKeyFromSPKI = mod.extractP256PublicKeyFromSPKI;
+  buildAdenaContractMessage = mod.buildAdenaContractMessage;
+  buildGnokeyCallArgs = mod.buildGnokeyCallArgs;
 });
 
-test("getStats returns live Signet v4 protocol metrics from onyx-1", async () => {
+after(async () => {
+  if (mockServer) {
+    await mockServer.close();
+  }
+});
+
+test("getDomainPrefix returns v3 domain separation prefix", async () => {
+  const dom = await client.getDomainPrefix();
+  assert.ok(dom.startsWith("lockr:v3:"), `unexpected domain prefix: ${dom}`);
+});
+
+test("getStats returns valid Lockr v3 protocol metrics", async () => {
   const stats = await client.getStats();
   assert.ok(stats.accounts >= 2);
   assert.ok(stats.transactions >= 3);
   assert.ok(stats.totalVolumeUgnot > 0);
 });
 
-test("getAccount returns Alice (ES256) and Carol (guardians + sessions + recovery) from onyx-1", async () => {
+test("getAccount returns Alice (ES256) and Carol (guardians + sessions + recovery)", async () => {
   const alice = await client.getAccount("alice");
   assert.equal(alice.id, "alice");
   assert.equal(alice.alg, -7);
@@ -39,7 +54,11 @@ test("getAccount returns Alice (ES256) and Carol (guardians + sessions + recover
   assert.equal(carol.id, "carol");
   assert.ok(carol.guardianCount >= 2);
   assert.ok(carol.sessionCount >= 1);
-  assert.ok(Array.isArray(carol.audit) && carol.audit.some((e) => e.action === "KeyRotated"));
+  assert.ok(
+    Array.isArray(carol.audit) &&
+      carol.audit.some((e) => e.action === "GuardiansConfigured") &&
+      carol.audit.some((e) => e.action === "SessionTransfer")
+  );
 });
 
 test("computeTransferChallenge returns 32-byte domain-separated SHA-256 hex", async () => {
@@ -52,7 +71,7 @@ test("computeTransferChallenge returns 32-byte domain-separated SHA-256 hex", as
   assert.match(ch, /^[0-9a-f]{64}$/);
 });
 
-test("listAccountsPaginated returns bounded accounts from onyx-1", async () => {
+test("listAccountsPaginated returns bounded accounts", async () => {
   const page = await client.listAccountsPaginated(0, 1);
   assert.equal(page.length, 1);
   assert.ok(page[0].id.length >= 3);
@@ -81,7 +100,7 @@ test("extractP256PublicKeyFromSPKI validates P-256 SPKI OID header and tx builde
   assert.ok(cli.includes("-send") && cli.includes("1000000ugnot"));
 });
 
-test("SignetApp, PolicyEngine, and SignetServerClient enforce guardrails and manage embedded wallets", async () => {
+test("LockrApp, PolicyEngine, and LockrServerClient enforce guardrails and manage embedded wallets", async () => {
   const pol = createPolicy({
     id: "pol_agent_cap",
     name: "Agent Spend Cap",
@@ -93,7 +112,7 @@ test("SignetApp, PolicyEngine, and SignetServerClient enforce guardrails and man
   assert.equal(evaluatePolicy(pol, { to: "g1allowed", amountUgnot: 2_000_000 }).allowed, false);
   assert.equal(evaluatePolicy(pol, { to: "g1blocked", amountUgnot: 100_000 }).allowed, false);
 
-  const app = new SignetApp({ appId: "sig_live_testapp", policies: [pol] });
+  const app = new LockrApp({ appId: "lk_live_testapp", policies: [pol] });
   const state = await app.loginWithHandle("alice");
   assert.equal(state.authenticated, true);
   assert.equal(state.wallets[0].handle, "alice");
@@ -101,12 +120,11 @@ test("SignetApp, PolicyEngine, and SignetServerClient enforce guardrails and man
   app.logout();
   assert.equal(app.getState().authenticated, false);
 
-  const srv = new SignetServerClient({ appId: "sig_live_testapp", appSecret: "sec_test_123" });
+  const srv = new LockrServerClient({ appId: "lk_live_testapp", appSecret: "sec_test_123" });
   srv.attachPolicy(pol);
   const w = await srv.getWallet("alice");
   assert.equal(w.id, "alice");
 
-  // Policy enforcement on prepareTransfer
   await assert.rejects(
     () => app.prepareTransfer({ handle: "alice", to: "g1blocked", amountUgnot: 100_000, policyId: "pol_agent_cap" }),
     /Policy blocked transfer/
@@ -119,7 +137,6 @@ test("SignetApp, PolicyEngine, and SignetServerClient enforce guardrails and man
   });
   assert.match(txPrep.challengeHex, /^[0-9a-f]{64}$/);
 
-  // HMAC-SHA256 webhook verification (constant-time)
   const payload = { event: "wallet.created", handle: "alice" };
   const sig = await signWebhookPayload(payload, "sec_test_123");
   assert.equal(await srv.verifyWebhook(payload, sig), true);

@@ -1,28 +1,28 @@
 #!/usr/bin/env node
 import readline from "node:readline";
 import { pathToFileURL } from "node:url";
-import { SignetClient, buildGnokeyCallArgs, formatShellCommand } from "../sdk/index.mjs";
+import { LockrClient, buildGnokeyCallArgs, formatShellCommand } from "../sdk/index.mjs";
 
-const client = new SignetClient();
+const client = new LockrClient();
 
 export const TOOLS = [
   {
-    name: "signet_get_stats",
-    description: "Fetch live Signet v4 Passkey Smart Account protocol stats from Gno.land onyx-1.",
+    name: "lockr_get_stats",
+    description: "Fetch live Lockr v3 Passkey Smart Account protocol stats from Gno.land.",
     inputSchema: { type: "object", properties: {} },
   },
   {
-    name: "signet_get_domain_prefix",
-    description: "Fetch the active chain-ID + realm-path domain separation prefix for Signet v4 challenges.",
+    name: "lockr_get_domain_prefix",
+    description: "Fetch the active chain-ID + realm-path domain separation prefix for Lockr v3 challenges.",
     inputSchema: { type: "object", properties: {} },
   },
   {
-    name: "signet_list_accounts",
-    description: "List registered WebAuthn (NIST P-256 & Ed25519) Passkey Smart Accounts on onyx-1.",
+    name: "lockr_list_accounts",
+    description: "List registered WebAuthn (NIST P-256 & Ed25519) Passkey Smart Accounts.",
     inputSchema: { type: "object", properties: {} },
   },
   {
-    name: "signet_get_account",
+    name: "lockr_get_account",
     description: "Inspect a Passkey Smart Account's curve, balance, nonce, signCount, guardians, sessions, and audit log.",
     inputSchema: {
       type: "object",
@@ -31,7 +31,7 @@ export const TOOLS = [
     },
   },
   {
-    name: "signet_compute_challenge",
+    name: "lockr_compute_challenge",
     description: "Compute the deterministic domain-separated 32-byte SHA-256 WebAuthn challenge for a Passkey transfer.",
     inputSchema: {
       type: "object",
@@ -45,8 +45,8 @@ export const TOOLS = [
     },
   },
   {
-    name: "signet_build_relayer_tx",
-    description: "Build a ready-to-broadcast gnokey relayer command for any Signet v4 vault function.",
+    name: "lockr_build_relayer_tx",
+    description: "Build a ready-to-broadcast gnokey relayer command for any Lockr v3 vault function.",
     inputSchema: {
       type: "object",
       properties: {
@@ -59,8 +59,8 @@ export const TOOLS = [
     },
   },
   {
-    name: "signet_render_vault",
-    description: "Fetch native gnoweb Markdown rendering of Signet v4 vault or a specific Passkey account.",
+    name: "lockr_render_vault",
+    description: "Fetch native gnoweb Markdown rendering of Lockr v3 vault or a specific Passkey account.",
     inputSchema: {
       type: "object",
       properties: { path: { type: "string" } },
@@ -77,7 +77,7 @@ export async function handleRpcMessage(msg) {
       result: {
         protocolVersion: "2024-11-05",
         capabilities: { tools: {} },
-        serverInfo: { name: "signet-mcp", version: "4.0.0" },
+        serverInfo: { name: "lockr-mcp", version: "3.0.0" },
       },
     };
   }
@@ -87,13 +87,13 @@ export async function handleRpcMessage(msg) {
   if (method === "tools/call") {
     const { name, arguments: a = {} } = params || {};
     let data;
-    if (name === "signet_get_stats") data = await client.getStats();
-    else if (name === "signet_get_domain_prefix") data = { domainPrefix: await client.getDomainPrefix() };
-    else if (name === "signet_list_accounts") data = await client.listAccounts();
-    else if (name === "signet_get_account") data = await client.getAccount(a.accountId);
-    else if (name === "signet_compute_challenge")
+    if (name === "lockr_get_stats") data = await client.getStats();
+    else if (name === "lockr_get_domain_prefix") data = { domainPrefix: await client.getDomainPrefix() };
+    else if (name === "lockr_list_accounts") data = await client.listAccounts();
+    else if (name === "lockr_get_account") data = await client.getAccount(a.accountId);
+    else if (name === "lockr_compute_challenge")
       data = { challengeHex: await client.computeTransferChallenge(a.accountId, a.toAddr, a.amountUgnot, a.memo || "") };
-    else if (name === "signet_build_relayer_tx") {
+    else if (name === "lockr_build_relayer_tx") {
       const cliArgs = buildGnokeyCallArgs({
         func: a.func,
         args: a.args || [],
@@ -101,7 +101,7 @@ export async function handleRpcMessage(msg) {
         keyName: a.keyName || "relayer",
       });
       data = { command: formatShellCommand("gnokey", cliArgs), args: cliArgs };
-    } else if (name === "signet_render_vault") data = { markdown: await client.renderVault(a.path || "") };
+    } else if (name === "lockr_render_vault") data = { markdown: await client.renderVault(a.path || "") };
     else throw new Error(`Unknown tool: ${name}`);
 
     return {

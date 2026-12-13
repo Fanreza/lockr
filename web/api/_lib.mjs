@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 
-export const COOKIE_NAME = "signet_session";
+export const COOKIE_NAME = "lockr_session";
 
 export function getServerConfig() {
   const url = (process.env.SUPABASE_URL || "").replace(/\/+$/, "");
@@ -93,7 +93,7 @@ export function sha256Hex(input) {
 
 export function generateSecureSecret() {
   const body = crypto.randomBytes(24).toString("hex");
-  const raw = `sig_sec_${body}`;
+  const raw = `lk_sk_${body}`;
   return { raw, prefix: `${raw.slice(0, 14)}...${raw.slice(-4)}` };
 }
 

@@ -1,4 +1,4 @@
-name: Signet CI
+name: Lockr CI
 
 on:
   push:
@@ -17,12 +17,32 @@ jobs:
           go-version: "1.24"
       - name: Install Gno CLI v1.8.1
         run: go install github.com/gnolang/gno/gnovm/cmd/gno@v1.8.1
-      - name: Run gno test across p256, webauthn, and vault
+      - name: Run gno test across p256, webauthn, avl, and vault
         working-directory: gno
-        run: gno test -v ./...
+        run: gno test -v ./p/lockr/... ./r/lockr/...
+      - name: Run gno lint across Lockr v2 and v3 modules
+        working-directory: gno
+        run: gno lint ./p/lockr/v2/... ./p/lockr/v3/... ./r/lockr/v2/... ./r/lockr/v3/... ./r/lockr/examples/...
+
+  web-build:
+    name: Web Relayer Tests & Production Build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: node --test tests/relay.test.mjs
+      - run: npm run build
 
   sdk-and-mcp:
-    name: SDK, CLI & MCP Live Onyx-1 Tests
+    name: SDK, CLI & MCP Tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -31,4 +51,4 @@ jobs:
           node-version: "22"
       - run: node --test packages/sdk/sdk.test.mjs
       - run: node --test packages/mcp/mcp.test.mjs
-      - run: node packages/cli/bin/signet.mjs stats
+      - run: node --test packages/cli/cli.test.mjs
