@@ -133,7 +133,7 @@ async function broadcastCall(wallet, fn, args, { sendUgnot = 0, gasWanted = 900_
     BROADCAST_TX_COMMIT,
     funds,
     new Map([["ugnot", maxSpendUgnot]]),
-    { gas_wanted: gasWanted, gas_fee: "1000000ugnot" }
+    { gas_wanted: gasWanted, gas_fee: "100000ugnot" }
   );
   const txErr = extractTxError(txRes);
   if (txErr) return { error: txErr };
