@@ -2,7 +2,7 @@ import { GnoJSONRPCProvider, GnoWallet } from "@gnolang/gno-js-client";
 import { TransactionEndpoint } from "@gnolang/tm2-js-client";
 
 const CHAIN_ID = process.env.LOCKR_CHAIN_ID || "onyx-1";
-const RPC_URL = process.env.LOCKR_RPC_URL || "https://gnoland-testnet-rpc.itrocket.net";
+const RPC_URL = process.env.LOCKR_RPC_URL || "https://rpc.onyx.testnets.gno.land:443";
 const NAMESPACE = process.env.LOCKR_NAMESPACE || "g19uas8z74emcj524csnt8ldpnwu2nltfa67t97x";
 const VAULT_PATH = process.env.LOCKR_VAULT_PATH || `gno.land/r/${NAMESPACE}/lockr/v3/vault`;
 const TOKEN_PATH = process.env.LOCKR_TOKEN_PATH || `gno.land/r/${NAMESPACE}/lockr/v2/lkr_token`;

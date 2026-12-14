@@ -94,7 +94,7 @@ export function getActiveApp(store: ConsoleStore): ConsoleApp | null {
 
 // Env-driven RPC client for Lockr on Gno.land (onyx-1 default, instant gnoland-1 switch)
 export const RPC =
-  (import.meta.env.VITE_GNO_RPC as string | undefined) || "https://gnoland-testnet-rpc.itrocket.net";
+  (import.meta.env.VITE_GNO_RPC as string | undefined) || "https://rpc.onyx.testnets.gno.land";
 export const CHAIN_ID =
   (import.meta.env.VITE_GNO_CHAIN_ID as string | undefined) || "onyx-1";
 export const VAULT_PATH =
