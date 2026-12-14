@@ -1,5 +1,11 @@
-import { GnoJSONRPCProvider, GnoWallet } from "@gnolang/gno-js-client";
-import { TransactionEndpoint } from "@gnolang/tm2-js-client";
+const BROADCAST_TX_COMMIT = "broadcast_tx_commit";
+let gnoClientMod = null;
+async function loadGnoClient() {
+  if (!gnoClientMod) {
+    gnoClientMod = await import("@gnolang/gno-js-client");
+  }
+  return gnoClientMod;
+}
 
 const CHAIN_ID = process.env.LOCKR_CHAIN_ID || "onyx-1";
 const RPC_URL = process.env.LOCKR_RPC_URL || "https://rpc.onyx.testnets.gno.land:443";
@@ -88,6 +94,7 @@ async function readBody(req) {
 async function getRelayerWallet() {
   const hex = (process.env.LOCKR_RELAYER_PRIVKEY || "").trim().replace(/^0x/i, "");
   if (!/^[0-9a-fA-F]{64}$/.test(hex)) return null;
+  const { GnoJSONRPCProvider, GnoWallet } = await loadGnoClient();
   const privBytes = Uint8Array.from(Buffer.from(hex, "hex"));
   const provider = await GnoJSONRPCProvider.create(RPC_URL);
   const wallet = await GnoWallet.fromPrivateKey(privBytes, { addressPrefix: "g" });
@@ -123,7 +130,7 @@ async function broadcastCall(wallet, fn, args, { sendUgnot = 0, gasWanted = 900_
     VAULT_PATH,
     fn,
     args,
-    TransactionEndpoint.BROADCAST_TX_COMMIT,
+    BROADCAST_TX_COMMIT,
     funds,
     new Map([["ugnot", maxSpendUgnot]]),
     { gas_wanted: gasWanted, gas_fee: "1000000ugnot" }
