@@ -2,7 +2,7 @@ const BROADCAST_TX_COMMIT = "broadcast_tx_commit";
 let gnoClientMod = null;
 async function loadGnoClient() {
   if (!gnoClientMod) {
-    gnoClientMod = await import("@gnolang/gno-js-client");
+    gnoClientMod = await import("./_gno-client.mjs");
   }
   return gnoClientMod;
 }
