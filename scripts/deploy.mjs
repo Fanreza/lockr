@@ -9,6 +9,10 @@ const network = netIdx >= 0 && args[netIdx + 1] ? args[netIdx + 1] : "onyx-1";
 const onlyV3 = args.includes("--only-v3");
 
 const NETWORKS = {
+  local: {
+    rpcUrl: "http://127.0.0.1:26657",
+    gnowebUrl: "http://127.0.0.1:8888",
+  },
   "onyx-1": {
     rpcUrl: "https://rpc.onyx.testnets.gno.land:443",
     gnowebUrl: "https://onyx.testnets.gno.land",
@@ -53,7 +57,7 @@ async function deployPkg(wallet, name, pkgPath, dir) {
     { name, path: pkgPath, files },
     TransactionEndpoint.BROADCAST_TX_COMMIT,
     undefined,
-    new Map([["ugnot", 50_000_000]]),
+    new Map([["ugnot", 25_000_000]]),
     { gas_wanted: 150_000_000n, gas_fee: "10000000ugnot" }
   );
   const err = res?.check_tx?.ResponseBase?.Error || res?.deliver_tx?.ResponseBase?.Error;

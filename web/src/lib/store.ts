@@ -4,6 +4,32 @@ export interface PolicyRule {
   maxPerTx: number;
   allowance: number;
   active: boolean;
+  defaultAction?: "deny" | "allow";
+  allowedRecipients?: string[];
+  blockedRecipients?: string[];
+}
+
+export interface WebhookEndpoint {
+  id: string;
+  url: string;
+  secret: string;
+  events: string[];
+  active: boolean;
+  lastStatus?: string;
+}
+
+export interface GasPolicyConfig {
+  enabled: boolean;
+  mode: "app_pays" | "user_pays";
+  dailyCapGnot: number;
+}
+
+export interface ConsoleAuditEvent {
+  id: string;
+  time: string;
+  action: string;
+  detail: string;
+  actor: string;
 }
 
 export interface ConsoleApp {
@@ -20,6 +46,11 @@ export interface ConsoleApp {
   };
   autoWallet: boolean;
   policies: PolicyRule[];
+  accountIds?: string[];
+  allowedOrigins?: string[];
+  webhooks?: WebhookEndpoint[];
+  gasPolicy?: GasPolicyConfig;
+  auditLogs?: ConsoleAuditEvent[];
 }
 
 export interface ConsoleStore {
@@ -37,28 +68,14 @@ export function loadConsoleStore(): ConsoleStore {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as ConsoleStore;
-      if (parsed?.apps?.length) return parsed;
+      if (parsed && Array.isArray(parsed.apps)) return parsed;
     }
   } catch {
     // ignore storage parse error
   }
   return {
-    activeAppId: "lk_live_acme01",
-    apps: [
-      {
-        id: "lk_live_acme01",
-        secret: "lk_sk_9f2a8b14c7e1",
-        name: "Acme App",
-        color: "#0c0d10",
-        plan: "developer",
-        methods: { passkey: true, email: true, wallet: true },
-        autoWallet: true,
-        policies: [
-          { id: "pol_game_1", name: "1-Click Game Session", maxPerTx: 0.5, allowance: 5.0, active: true },
-          { id: "pol_agent_1", name: "AI Agent Guardrail", maxPerTx: 1.0, allowance: 10.0, active: true },
-        ],
-      },
-    ],
+    activeAppId: "",
+    apps: [],
   };
 }
 
@@ -70,7 +87,8 @@ export function saveConsoleStore(store: ConsoleStore) {
   }
 }
 
-export function getActiveApp(store: ConsoleStore): ConsoleApp {
+export function getActiveApp(store: ConsoleStore): ConsoleApp | null {
+  if (!store.apps.length) return null;
   return store.apps.find((a) => a.id === store.activeAppId) || store.apps[0];
 }
 

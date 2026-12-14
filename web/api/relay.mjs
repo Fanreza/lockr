@@ -13,6 +13,10 @@ const GNOWEB_BASE =
     : `https://onyx.testnets.gno.land/r/${NAMESPACE}/lockr/v3/vault`);
 const SPONSOR_UGNOT = Math.max(0, Number(process.env.LOCKR_SPONSOR_UGNOT ?? "500000") || 0);
 const DAILY_CREATE_LIMIT = Math.max(1, Number(process.env.LOCKR_DAILY_CREATE_LIMIT ?? "50") || 50);
+const RATE_LIMIT_PER_MIN = Math.max(
+  1,
+  Number(process.env.LOCKR_RATE_LIMIT_PER_MIN ?? (CHAIN_ID === "dev" ? "60" : "12")) || 12
+);
 
 // In-memory per-IP rate limiter + daily create cap for mainnet gas protection
 const ipHits = new Map();
@@ -29,10 +33,30 @@ function checkRateLimit(req) {
       .trim();
   const now = Date.now();
   const list = (ipHits.get(ip) || []).filter((t) => now - t < 60_000);
-  if (list.length >= 12) return false;
+  if (list.length >= RATE_LIMIT_PER_MIN) return false;
   list.push(now);
   ipHits.set(ip, list);
   return true;
+}
+
+async function queryVaultAccount(accountId) {
+  try {
+    const expr = `${VAULT_PATH}.GetAccountJSON(${JSON.stringify(accountId)})`;
+    const hex = "0x" + Buffer.from(expr, "utf8").toString("hex");
+    const r = await fetch(`${RPC_URL}/abci_query?path=%22vm/qeval%22&data=${hex}`, {
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!r.ok) return null;
+    const j = await r.json();
+    const b64 = j?.result?.response?.ResponseBase?.Data || "";
+    if (!b64) return null;
+    const raw = Buffer.from(b64, "base64").toString("utf8").trim();
+    const m = raw.match(/^\(([\s\S]*)\s+string\)$/);
+    const str = m ? JSON.parse(m[1]) : raw;
+    return JSON.parse(str);
+  } catch {
+    return null;
+  }
 }
 
 function checkAndIncrementDailyCreate() {
@@ -113,7 +137,61 @@ async function broadcastCall(wallet, fn, args, { sendUgnot = 0, gasWanted = 900_
   };
 }
 
+function setCors(req, res) {
+  const origin = String(req.headers?.origin || "");
+  if (
+    origin &&
+    (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin) ||
+      /^https:\/\/[a-z0-9.-]+\.vercel\.app$/i.test(origin))
+  ) {
+    res.setHeader("Access-Control-Allow-Origin", origin);
+    res.setHeader("Vary", "Origin");
+    res.setHeader("Access-Control-Allow-Methods", "GET,POST,OPTIONS");
+    res.setHeader("Access-Control-Allow-Headers", "Content-Type,Authorization");
+  }
+}
+
+async function resolveAuthoritativeAppConfig(clientConfig) {
+  if (!clientConfig) return null;
+  const appId = String(clientConfig.appId || "").trim();
+  const dbUrl = (process.env.SUPABASE_URL || "").trim().replace(/\/+$/, "");
+  const dbKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
+  if (appId && dbUrl && dbKey) {
+    try {
+      const res = await fetch(
+        `${dbUrl}/rest/v1/signet_apps?id=eq.${encodeURIComponent(appId)}&select=id,allowed_origins,gas_policy`,
+        {
+          headers: { apikey: dbKey, Authorization: `Bearer ${dbKey}` },
+          signal: AbortSignal.timeout(4000),
+        }
+      );
+      if (res.ok) {
+        const rows = await res.json();
+        if (Array.isArray(rows) && rows[0]) {
+          const row = rows[0];
+          return {
+            appId: row.id,
+            gasEnabled: row.gas_policy?.enabled ?? clientConfig.gasEnabled ?? true,
+            allowedOrigins: Array.isArray(row.allowed_origins)
+              ? row.allowed_origins
+              : clientConfig.allowedOrigins || [],
+          };
+        }
+      }
+    } catch {
+      // Fall back to client config if DB is unreachable or migration columns are not yet applied
+    }
+  }
+  return clientConfig;
+}
+
 export default async function handler(req, res) {
+  setCors(req, res);
+  if (req.method === "OPTIONS") {
+    res.statusCode = 204;
+    res.end();
+    return;
+  }
   const configured = /^[0-9a-fA-F]{64}$/.test(
     (process.env.LOCKR_RELAYER_PRIVKEY || "").trim().replace(/^0x/i, "")
   );
@@ -147,6 +225,22 @@ export default async function handler(req, res) {
     const body = await readBody(req);
     const action = String(body.action || "");
     const accountId = String(body.accountId || "").trim().toLowerCase();
+    const rawAppConfig = body.appConfig && typeof body.appConfig === "object" ? body.appConfig : null;
+    const appConfig = await resolveAuthoritativeAppConfig(rawAppConfig);
+
+    if (appConfig) {
+      if (appConfig.gasEnabled === false) {
+        return json(res, 403, { error: "Gas sponsorship is disabled for this app in Lockr Console." });
+      }
+      if (Array.isArray(appConfig.allowedOrigins) && appConfig.allowedOrigins.length > 0) {
+        const reqOrigin = String(req.headers?.origin || body.origin || "").trim();
+        if (reqOrigin && !appConfig.allowedOrigins.includes(reqOrigin)) {
+          return json(res, 403, {
+            error: `Origin "${reqOrigin}" is not permitted by this app's Allowed Origins allowlist.`,
+          });
+        }
+      }
+    }
     if (!/^[a-z0-9_-]{3,32}$/.test(accountId)) {
       return json(res, 400, { error: "accountId must be 3-32 lowercase alphanumeric/hyphen/underscore chars." });
     }
@@ -163,6 +257,11 @@ export default async function handler(req, res) {
       }
       const wallet = await getRelayerWallet();
       if (!wallet) return json(res, 503, { error: "Relayer wallet unavailable." });
+
+      const existingAcct = await queryVaultAccount(accountId);
+      if (existingAcct) {
+        return json(res, 400, { error: `account already exists: ${accountId}` });
+      }
 
       const createOut = await broadcastCall(
         wallet,
@@ -204,6 +303,13 @@ export default async function handler(req, res) {
       }
       const wallet = await getRelayerWallet();
       if (!wallet) return json(res, 503, { error: "Relayer wallet unavailable." });
+
+      if (action === "transfer_gnot") {
+        const acct = await queryVaultAccount(accountId);
+        if (acct && Number(amount) > Number(acct.balanceUgnot || 0)) {
+          return json(res, 400, { error: "insufficient balance for transfer" });
+        }
+      }
 
       const fn = action === "transfer_lkr" ? "ExecuteLKRTransfer" : "ExecuteTransfer";
       const out = await broadcastCall(wallet, fn, [
@@ -304,6 +410,19 @@ export default async function handler(req, res) {
       }
       const wallet = await getRelayerWallet();
       if (!wallet) return json(res, 503, { error: "Relayer wallet unavailable." });
+
+      const acct = await queryVaultAccount(accountId);
+      if (acct && Array.isArray(acct.sessions)) {
+        const sk = acct.sessions.find((s) => s.keyId === keyId && !s.revoked);
+        if (sk) {
+          if (Number(amount) > Number(sk.maxPerTx || 0)) {
+            return json(res, 400, { error: "amount exceeds max per transaction for session key" });
+          }
+          if (Number(sk.spent || 0) + Number(amount) > Number(sk.allowance || 0)) {
+            return json(res, 400, { error: "amount exceeds remaining session allowance" });
+          }
+        }
+      }
 
       const out = await broadcastCall(
         wallet,

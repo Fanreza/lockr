@@ -88,6 +88,8 @@ export class LockrClient {
   computeGuardiansChallenge(accountId: string, guardiansCSV: string): Promise<string>;
   computeCancelRecoveryChallenge(accountId: string): Promise<string>;
   renderVault(path?: string): Promise<string>;
+  exportWallet(accountId: string, opts?: { format?: "json" | "csv" }): Promise<Record<string, unknown> | string>;
+  exportAppUsers(accountIds: string[], opts?: { format?: "json" | "csv" }): Promise<Record<string, unknown> | string>;
 }
 
 export interface LockrPolicy {

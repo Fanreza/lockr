@@ -13,10 +13,16 @@ export default async function handler(req, res) {
   if (!user) return sendJson(res, 401, { error: "Unauthorized" });
 
   if (req.method === "GET") {
-    const appsRes = await dbRequest(
+    let appsRes = await dbRequest(
       user.token,
-      `signet_apps?owner_id=eq.${user.id}&select=id,app_id,secret_prefix,name,brand_color,plan,login_methods,auto_wallet&order=created_at.asc`
+      `signet_apps?owner_id=eq.${user.id}&select=id,app_id,secret_prefix,name,brand_color,plan,login_methods,auto_wallet,allowed_origins,webhooks,gas_policy,account_ids&order=created_at.asc`
     );
+    if (!appsRes.ok) {
+      appsRes = await dbRequest(
+        user.token,
+        `signet_apps?owner_id=eq.${user.id}&select=id,app_id,secret_prefix,name,brand_color,plan,login_methods,auto_wallet&order=created_at.asc`
+      );
+    }
     if (!appsRes.ok) return sendJson(res, 502, { error: "Failed to load workspace" });
 
     const polRes = await dbRequest(
@@ -34,6 +40,10 @@ export default async function handler(req, res) {
       plan: row.plan,
       methods: row.login_methods || { passkey: true, email: true, wallet: true },
       autoWallet: Boolean(row.auto_wallet),
+      allowedOrigins: Array.isArray(row.allowed_origins) ? row.allowed_origins : [],
+      webhooks: Array.isArray(row.webhooks) ? row.webhooks : [],
+      gasPolicy: row.gas_policy || { enabled: true, mode: "app_pays", dailyCapGnot: 10 },
+      accountIds: Array.isArray(row.account_ids) ? row.account_ids : [],
       policies: polRows
         .filter((p) => p.app_uuid === row.id)
         .map((p) => ({
@@ -99,7 +109,7 @@ export default async function handler(req, res) {
     const color = /^#[0-9a-fA-F]{6}$/.test(String(body.color || "")) ? body.color : "#0c0d10";
     const plan = ["developer", "core", "scale", "enterprise"].includes(body.plan) ? body.plan : "developer";
 
-    const upd = await dbRequest(user.token, `signet_apps?id=eq.${encodeURIComponent(dbId)}&owner_id=eq.${user.id}`, {
+    let upd = await dbRequest(user.token, `signet_apps?id=eq.${encodeURIComponent(dbId)}&owner_id=eq.${user.id}`, {
       method: "PATCH",
       body: {
         name: String(body.name || "App").slice(0, 80),
@@ -107,8 +117,24 @@ export default async function handler(req, res) {
         plan,
         login_methods: body.methods || { passkey: true, email: true, wallet: true },
         auto_wallet: Boolean(body.autoWallet),
+        allowed_origins: Array.isArray(body.allowedOrigins) ? body.allowedOrigins : [],
+        webhooks: Array.isArray(body.webhooks) ? body.webhooks : [],
+        gas_policy: body.gasPolicy || { enabled: true, mode: "app_pays", dailyCapGnot: 10 },
+        account_ids: Array.isArray(body.accountIds) ? body.accountIds : [],
       },
     });
+    if (!upd.ok) {
+      upd = await dbRequest(user.token, `signet_apps?id=eq.${encodeURIComponent(dbId)}&owner_id=eq.${user.id}`, {
+        method: "PATCH",
+        body: {
+          name: String(body.name || "App").slice(0, 80),
+          brand_color: color,
+          plan,
+          login_methods: body.methods || { passkey: true, email: true, wallet: true },
+          auto_wallet: Boolean(body.autoWallet),
+        },
+      });
+    }
     return sendJson(res, upd.ok ? 200 : 400, { ok: upd.ok });
   }
 

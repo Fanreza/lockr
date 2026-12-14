@@ -216,6 +216,64 @@ export class LockrClient {
   async renderVault(path = "") {
     return this.abciQuery("vm/qrender", `${this.config.vaultPath}:${path}`);
   }
+
+  /**
+   * Exports a verifiable wallet ownership & recovery bundle for a Smart Account.
+   */
+  async exportWallet(accountId, { format = "json" } = {}) {
+    const acct = await this.getAccount(accountId);
+    if (!acct) throw new Error(`Smart account "${accountId}" not found on-chain.`);
+    const bundle = {
+      schema: "lockr.wallet.export.v1",
+      exportedAt: new Date().toISOString(),
+      chainId: this.config.chainId,
+      vaultPath: this.config.vaultPath,
+      account: acct,
+    };
+    if (format === "csv") {
+      const headers = ["id", "alg", "pubKeyHex", "balanceUgnot", "nonce", "lastSignCount", "guardianCount", "sessionCount"];
+      const row = [
+        acct.id,
+        acct.alg,
+        acct.pubKeyHex || "",
+        acct.balanceUgnot ?? 0,
+        acct.nonce ?? 0,
+        acct.lastSignCount ?? 0,
+        acct.guardianCount ?? 0,
+        acct.sessionCount ?? 0,
+      ].map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",");
+      return `${headers.join(",")}\n${row}`;
+    }
+    return bundle;
+  }
+
+  /**
+   * Exports all Smart Accounts belonging to an app in JSON or CSV format.
+   */
+  async exportAppUsers(accountIds = [], { format = "json" } = {}) {
+    const accounts = [];
+    for (const id of accountIds) {
+      const acct = await this.getAccount(id);
+      if (acct) accounts.push(acct);
+    }
+    if (format === "csv") {
+      const headers = ["id", "alg", "pubKeyHex", "balanceUgnot", "nonce", "lastSignCount", "guardianCount", "sessionCount"];
+      const rows = accounts.map((a) =>
+        [a.id, a.alg, a.pubKeyHex || "", a.balanceUgnot ?? 0, a.nonce ?? 0, a.lastSignCount ?? 0, a.guardianCount ?? 0, a.sessionCount ?? 0]
+          .map((v) => `"${String(v).replace(/"/g, '""')}"`)
+          .join(",")
+      );
+      return [headers.join(","), ...rows].join("\n");
+    }
+    return {
+      schema: "lockr.app.export.v1",
+      exportedAt: new Date().toISOString(),
+      chainId: this.config.chainId,
+      vaultPath: this.config.vaultPath,
+      count: accounts.length,
+      accounts,
+    };
+  }
 }
 
 export function createPolicy(policy = {}) {

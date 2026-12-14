@@ -82,6 +82,10 @@ export async function updateWorkspaceApp(app: ConsoleApp) {
       plan: app.plan,
       methods: app.methods,
       autoWallet: app.autoWallet,
+      allowedOrigins: app.allowedOrigins || [],
+      webhooks: app.webhooks || [],
+      gasPolicy: app.gasPolicy,
+      accountIds: app.accountIds || [],
     }),
   });
 }

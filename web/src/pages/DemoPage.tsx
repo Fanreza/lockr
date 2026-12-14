@@ -1,14 +1,27 @@
-import { useEffect, useState } from "react";
-import { Skeleton } from "skullet/react";
+import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
+import { toast as sonnerToast } from "sonner";
+import { AlertCircle, Check, CheckCircle2, Copy, Download, FileSignature, KeyRound, Loader2 } from "lucide-react";
 import * as ed from "@noble/ed25519";
 import { BrandMark } from "@/components/BrandMark";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { formatReadableError } from "@/lib/errors";
 import {
   CHAIN_ID,
   ConsoleStore,
   GNOWEB_VAULT_URL,
   LiveAccount,
-  LiveStats,
   RPC,
   VAULT_PATH,
   fetchChainHeight,
@@ -34,15 +47,53 @@ const P256_SPKI = new Uint8Array([
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
-const DEFAULT_RECIPIENT = "g1akeqsvhucjt8gf5yupyzjxsjd29wv8fayng37c";
-const SECOND_RECIPIENT = "g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5";
+const CREDS_STORAGE_KEY = "lockr_passkey_creds_v1";
+const SESS_STORAGE_KEY = "lockr_session_keys_v1";
 
-const SAMPLE_ACCOUNT: LiveAccount = {
-  id: "alice",
-  balanceUgnot: 3_500_000,
-  guardianCount: 0,
-  audit: [],
-};
+interface SavedCred {
+  handle: string;
+  rawIdHex: string;
+  pubKey: string;
+  onChain: boolean;
+}
+
+function loadSavedCreds(): Record<string, SavedCred> {
+  try {
+    const raw = localStorage.getItem(CREDS_STORAGE_KEY);
+    return raw ? (JSON.parse(raw) as Record<string, SavedCred>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function persistCred(cred: SavedCred) {
+  try {
+    const all = loadSavedCreds();
+    all[cred.handle] = cred;
+    localStorage.setItem(CREDS_STORAGE_KEY, JSON.stringify(all));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+function loadSavedSessionKeys(): Record<string, { privHex: string; pubHex: string }> {
+  try {
+    const raw = localStorage.getItem(SESS_STORAGE_KEY);
+    return raw ? (JSON.parse(raw) as Record<string, { privHex: string; pubHex: string }>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function persistSessionKey(keyId: string, pair: { privHex: string; pubHex: string }) {
+  try {
+    const all = loadSavedSessionKeys();
+    all[keyId] = pair;
+    localStorage.setItem(SESS_STORAGE_KEY, JSON.stringify(all));
+  } catch {
+    // ignore storage quota errors
+  }
+}
 
 function fromHex(hex: string): Uint8Array {
   const clean = hex.replace(/^0x/i, "");
@@ -55,71 +106,112 @@ function fromHex(hex: string): Uint8Array {
 
 export function DemoPage({
   store,
+  updateStore,
   navigate,
 }: {
   store: ConsoleStore;
+  updateStore: (next: ConsoleStore) => void;
   navigate: (path: string) => void;
 }) {
   const app = getActiveApp(store);
-  const accent = app.color === "#0c0d10" ? "#6366f1" : app.color;
+  const appName = app?.name || "Lockr";
+  const accent = !app || app.color === "#0c0d10" ? "#6366f1" : app.color;
 
   const [tab, setTab] = useState<TabKey>("create");
   const [asset, setAsset] = useState<AssetKey>("gnot");
-  const [accounts, setAccounts] = useState<string[]>(["alice", "carol"]);
-  const [selected, setSelected] = useState("alice");
+  const [accounts, setAccounts] = useState<string[]>([]);
+  const [selected, setSelected] = useState("");
   const [accountData, setAccountData] = useState<LiveAccount | null>(null);
   const [lkrBalance, setLkrBalance] = useState<number>(0);
-  const [liveStats, setLiveStats] = useState<LiveStats | null>(null);
   const [loadingAcct, setLoadingAcct] = useState(true);
 
   const [relayerActive, setRelayerActive] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [handleInput, setHandleInput] = useState(`passkey-${Math.random().toString(36).slice(2, 6)}`);
+  const [handleInput, setHandleInput] = useState("");
   const [localCred, setLocalCred] = useState<{ handle: string; rawId: ArrayBuffer; pubKey: string; onChain: boolean } | null>(null);
 
   // Send GNOT / LKR
-  const [recipientInput, setRecipientInput] = useState(DEFAULT_RECIPIENT);
-  const [amountInput, setAmountInput] = useState("0.1");
-  const [memoInput, setMemoInput] = useState("lockr-gasless");
+  const [recipientInput, setRecipientInput] = useState("");
+  const [amountInput, setAmountInput] = useState("");
+  const [memoInput, setMemoInput] = useState("");
 
   // Batch Transfer
   const [batchRows, setBatchRows] = useState<BatchRow[]>([
-    { to: DEFAULT_RECIPIENT, amount: "0.05" },
-    { to: SECOND_RECIPIENT, amount: "0.05" },
+    { to: "", amount: "" },
+    { to: "", amount: "" },
   ]);
-  const [batchMemo, setBatchMemo] = useState("lockr-batch");
+  const [batchMemo, setBatchMemo] = useState("");
 
   // Session Keys (in-browser Ed25519 keypair)
-  const [sessionKeyId, setSessionKeyId] = useState(`bot-${Math.random().toString(36).slice(2, 5)}`);
-  const [sessionMaxPerTx, setSessionMaxPerTx] = useState("0.2");
-  const [sessionAllowance, setSessionAllowance] = useState("0.5");
-  const [sessionBlocks, setSessionBlocks] = useState("5000");
-  const [localSessionKeys, setLocalSessionKeys] = useState<Record<string, { privHex: string; pubHex: string }>>({});
-  const [sessTo, setSessTo] = useState(DEFAULT_RECIPIENT);
-  const [sessAmt, setSessAmt] = useState("0.05");
+  const [sessionKeyId, setSessionKeyId] = useState("");
+  const [sessionMaxPerTx, setSessionMaxPerTx] = useState("");
+  const [sessionAllowance, setSessionAllowance] = useState("");
+  const [sessionBlocks, setSessionBlocks] = useState("");
+  const [localSessionKeys, setLocalSessionKeys] = useState<Record<string, { privHex: string; pubHex: string }>>(() =>
+    loadSavedSessionKeys()
+  );
+  const [sessTo, setSessTo] = useState("");
+  const [sessAmt, setSessAmt] = useState("");
 
   // Guardians & AuthorizeAction
-  const [guardiansInput, setGuardiansInput] = useState(`${DEFAULT_RECIPIENT},${SECOND_RECIPIENT}`);
-  const [authScope, setAuthScope] = useState("dao.vote");
-  const [authPayload, setAuthPayload] = useState("prop42:yes");
+  const [guardiansInput, setGuardiansInput] = useState("");
+  const [authScope, setAuthScope] = useState("");
+  const [authPayload, setAuthPayload] = useState("");
 
-  const [status, setStatus] = useState<{ text: string; err: boolean; txHash?: string; gasUsed?: number | string } | null>(null);
+  const [status, setStatus] = useState<{ text: string; err: boolean; loading?: boolean; txHash?: string; gasUsed?: number | string } | null>(null);
+  const demoToastId = useRef<string | number | undefined>(undefined);
+
+  useEffect(() => {
+    if (!status) return;
+    if (status.loading) {
+      demoToastId.current = sonnerToast.loading(status.text, { id: demoToastId.current });
+    } else if (status.err) {
+      sonnerToast.error(status.text, { id: demoToastId.current });
+      demoToastId.current = undefined;
+    } else {
+      sonnerToast.success(status.text, {
+        id: demoToastId.current,
+        description: status.txHash ? `TxHash: ${status.txHash.slice(0, 18)}...` : undefined,
+      });
+      demoToastId.current = undefined;
+    }
+  }, [status]);
   const [lastGnokeyCmd, setLastGnokeyCmd] = useState<string | null>(null);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [exportUnlocked, setExportUnlocked] = useState(false);
+  const [exportBusy, setExportBusy] = useState(false);
+  const [exportErr, setExportErr] = useState<string | null>(null);
+  const [exportSuccess, setExportSuccess] = useState<string | null>(null);
+  const [copiedKeyId, setCopiedKeyId] = useState<string | null>(null);
+  const [signMsgOpen, setSignMsgOpen] = useState(false);
+  const [signMsgText, setSignMsgText] = useState("");
+  const [signMsgBusy, setSignMsgBusy] = useState(false);
+  const [signMsgErr, setSignMsgErr] = useState<string | null>(null);
+  const [signMsgResult, setSignMsgResult] = useState<{ digestHex: string; sigHex: string } | null>(null);
 
   const loadAccount = async (id: string) => {
     setSelected(id);
+    const saved = loadSavedCreds()[id];
+    if (saved) {
+      setLocalCred({
+        handle: saved.handle,
+        rawId: fromHex(saved.rawIdHex).buffer as ArrayBuffer,
+        pubKey: saved.pubKey,
+        onChain: saved.onChain,
+      });
+    } else {
+      setLocalCred(null);
+    }
     setLoadingAcct(true);
     try {
-      const [a, lkr, stats] = await Promise.all([
+      const [a, lkr] = await Promise.all([
         qeval<LiveAccount>(`GetAccountJSON("${id}")`),
         qevalInt64(`GetLKRBalance("${id}")`).catch(() => 0),
-        qeval<LiveStats>("GetStatsJSON()").catch(() => null),
       ]);
       setAccountData(a);
       setLkrBalance(lkr);
-      if (stats) setLiveStats(stats);
     } catch {
-      // ignore offline RPC
+      setAccountData(null);
     } finally {
       setLoadingAcct(false);
     }
@@ -135,23 +227,26 @@ export function DemoPage({
           })
           .catch(() => {});
 
-        const [list, stats] = await Promise.all([
-          qeval<Array<string | { id?: string; handle?: string }>>("ListAccountsJSON()"),
-          qeval<LiveStats>("GetStatsJSON()").catch(() => null),
-        ]);
-        if (stats) setLiveStats(stats);
-        const ids = (list || [])
-          .map((item) => (typeof item === "string" ? item : item.id || item.handle || ""))
-          .filter(Boolean);
-        if (ids.length) {
-          setAccounts(ids);
-          await loadAccount(ids.includes("alice") ? "alice" : ids[0]);
+        const savedCreds = loadSavedCreds();
+        const ownHandles = Array.from(
+          new Set([...(app?.accountIds || []), ...Object.keys(savedCreds)])
+        );
+
+        if (ownHandles.length) {
+          setAccounts(ownHandles);
+          await loadAccount(ownHandles[ownHandles.length - 1]);
+        } else {
+          setAccounts([]);
+          setSelected("");
+          setAccountData(null);
+          setLocalCred(null);
+          setLoadingAcct(false);
         }
       } catch {
         setLoadingAcct(false);
       }
     })();
-  }, []);
+  }, [app?.id]);
 
   const signPasskeyChallenge = async (challengeBytes: Uint8Array) => {
     if (!localCred) throw new Error("Create a hardware Passkey wallet first in the Create tab.");
@@ -173,11 +268,45 @@ export function DemoPage({
     };
   };
 
+  const enforceAppPolicies = (targets: Array<{ to: string; amountGnot: number }>) => {
+    if (!app) return;
+    if (app.allowedOrigins && app.allowedOrigins.length > 0 && !app.allowedOrigins.includes(location.origin)) {
+      throw new Error(`Origin "${location.origin}" is not listed in ${app.name}'s Allowed Origins.`);
+    }
+    if (app.gasPolicy && app.gasPolicy.enabled === false) {
+      throw new Error(`Gas sponsorship is paused for ${app.name}. Re-enable it in Console -> Domains & Webhooks.`);
+    }
+    const activePolicies = (app.policies || []).filter((p) => p.active);
+    for (const p of activePolicies) {
+      for (const { to, amountGnot } of targets) {
+        if (p.blockedRecipients?.length && p.blockedRecipients.includes(to)) {
+          throw new Error(`Blocked by policy "${p.name}": recipient ${to.slice(0, 12)}... is on the denylist.`);
+        }
+        if (p.allowedRecipients?.length && !p.allowedRecipients.includes(to)) {
+          throw new Error(`Blocked by policy "${p.name}": recipient ${to.slice(0, 12)}... is not on the allowlist.`);
+        }
+        if (amountGnot > p.maxPerTx) {
+          throw new Error(`Blocked by policy "${p.name}": ${amountGnot} GNOT exceeds maxPerTx (${p.maxPerTx} GNOT).`);
+        }
+        if (amountGnot > p.allowance) {
+          throw new Error(`Blocked by policy "${p.name}": ${amountGnot} GNOT exceeds total allowance (${p.allowance} GNOT).`);
+        }
+      }
+    }
+  };
+
   const postRelay = async (payload: Record<string, unknown>) => {
+    const appConfig = app
+      ? {
+          appId: app.id,
+          gasEnabled: app.gasPolicy?.enabled ?? true,
+          allowedOrigins: app.allowedOrigins || [],
+        }
+      : undefined;
     const relayRes = await fetch("/api/relay", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
+      body: JSON.stringify(appConfig ? { ...payload, appConfig } : payload),
     });
     const data = await relayRes.json();
     if (!relayRes.ok || !data?.ok) {
@@ -188,16 +317,17 @@ export function DemoPage({
 
   const createWallet = async () => {
     setBusy(true);
-    setStatus(null);
+    setStatus({ text: "Waiting for hardware Passkey confirmation...", err: false, loading: true });
     setLastGnokeyCmd(null);
     try {
       if (!window.PublicKeyCredential) throw new Error("Passkeys are not supported in this browser.");
-      const handle = handleInput.trim().toLowerCase().replace(/[^a-z0-9_-]/g, "") || "demo-user";
+      const handle = handleInput.trim().toLowerCase().replace(/[^a-z0-9_-]/g, "");
+      if (handle.length < 2) throw new Error("Enter a smart account handle (at least 2 letters or numbers).");
       const challenge = crypto.getRandomValues(new Uint8Array(32));
       const cred = (await navigator.credentials.create({
         publicKey: {
           challenge,
-          rp: { name: app.name, id: location.hostname },
+          rp: { name: appName, id: location.hostname },
           user: { id: enc.encode(handle), name: handle, displayName: handle },
           pubKeyCredParams: [{ type: "public-key", alg: -7 }],
           authenticatorSelection: { residentKey: "preferred", userVerification: "required" },
@@ -213,7 +343,7 @@ export function DemoPage({
       const pubKey = toHex(spki.slice(26));
 
       if (relayerActive) {
-        setStatus({ text: `Hardware P-256 key created. Sponsoring CreateAccount + 0.5 GNOT + 100 LKR on ${CHAIN_ID}...`, err: false });
+        setStatus({ text: `Hardware P-256 key created. Sponsoring CreateAccount + 0.5 GNOT + 100 LKR on ${CHAIN_ID}...`, err: false, loading: true });
         const data = await postRelay({
           action: "create_account",
           accountId: handle,
@@ -221,8 +351,19 @@ export function DemoPage({
           origin: location.origin,
           pubKeyHex: pubKey,
         });
-        setLocalCred({ handle, rawId: cred.rawId.slice(0), pubKey, onChain: true });
+        const rawIdCopy = cred.rawId.slice(0);
+        persistCred({ handle, rawIdHex: toHex(rawIdCopy), pubKey, onChain: true });
+        setLocalCred({ handle, rawId: rawIdCopy, pubKey, onChain: true });
         setAccounts((prev) => (prev.includes(handle) ? prev : [...prev, handle]));
+        if (app) {
+          const prevIds = app.accountIds || [];
+          if (!prevIds.includes(handle)) {
+            const updatedApps = store.apps.map((a) =>
+              a.id === app.id ? { ...a, accountIds: [...prevIds, handle] } : a
+            );
+            updateStore({ ...store, apps: updatedApps });
+          }
+        }
         await loadAccount(handle);
         setStatus({
           text: `Live Smart Account "${handle}" deployed on ${CHAIN_ID} (0.50 GNOT + 100 LKR funded). Switch tabs to test Transfers, Batch, Sessions, and Guardians!`,
@@ -231,11 +372,15 @@ export function DemoPage({
           gasUsed: data.gasUsed,
         });
       } else {
-        setLocalCred({ handle, rawId: cred.rawId.slice(0), pubKey, onChain: false });
+        const rawIdCopy = cred.rawId.slice(0);
+        persistCred({ handle, rawIdHex: toHex(rawIdCopy), pubKey, onChain: false });
+        setLocalCred({ handle, rawId: rawIdCopy, pubKey, onChain: false });
+        setAccounts((prev) => (prev.includes(handle) ? prev : [...prev, handle]));
+        setSelected(handle);
         setStatus({ text: `Hardware P-256 wallet created for ${handle}. Switch to Send to test Passkey signing.`, err: false });
       }
     } catch (e) {
-      setStatus({ text: e instanceof Error ? e.message : String(e), err: true });
+      setStatus({ text: formatReadableError(e), err: true });
     } finally {
       setBusy(false);
     }
@@ -243,10 +388,16 @@ export function DemoPage({
 
   const signAndSend = async () => {
     setBusy(true);
-    setStatus(null);
+    setStatus({ text: "Processing request & awaiting confirmation...", err: false, loading: true });
     try {
       if (!localCred) throw new Error("Create a hardware Passkey wallet first in the Create tab.");
-      const to = recipientInput.trim() || DEFAULT_RECIPIENT;
+      const to = recipientInput.trim();
+      if (!/^g1[a-z0-9]{38}$/.test(to)) throw new Error("Enter a valid recipient Gno address (g1...).");
+      const amountFloat = Number(amountInput || "0");
+      if (!Number.isFinite(amountFloat) || amountFloat <= 0) throw new Error("Enter a valid amount greater than 0.");
+      if (asset === "gnot") {
+        enforceAppPolicies([{ to, amountGnot: amountFloat }]);
+      }
       const microAmt = Math.max(1, Math.round(Number(amountInput || "0.1") * 1e6));
       const memo = (memoInput.trim() || "lockr-gasless").replace(/"/g, "");
 
@@ -289,7 +440,7 @@ export function DemoPage({
         setStatus({ text: `Signed with hardware P-256 Passkey (${sigHex.slice(0, 20)}...).`, err: false });
       }
     } catch (e) {
-      setStatus({ text: e instanceof Error ? e.message : String(e), err: true });
+      setStatus({ text: formatReadableError(e), err: true });
     } finally {
       setBusy(false);
     }
@@ -297,13 +448,18 @@ export function DemoPage({
 
   const signAndBatch = async () => {
     setBusy(true);
-    setStatus(null);
+    setStatus({ text: "Processing request & awaiting confirmation...", err: false, loading: true });
     try {
       if (!localCred) throw new Error("Create a hardware Passkey wallet first in the Create tab.");
       const recipientsCSV = batchRows.map((r) => r.to.trim()).filter(Boolean).join(",");
       const amountsCSV = batchRows.map((r) => String(Math.max(1, Math.round(Number(r.amount || "0.05") * 1e6)))).join(",");
       const memo = (batchMemo.trim() || "lockr-batch").replace(/"/g, "");
       if (!recipientsCSV || batchRows.length === 0) throw new Error("Add at least 1 recipient.");
+      enforceAppPolicies(
+        batchRows
+          .filter((r) => r.to.trim())
+          .map((r) => ({ to: r.to.trim(), amountGnot: Number(r.amount || "0.05") }))
+      );
 
       const chBytes = localCred.onChain
         ? fromHex(await qevalString(`ComputeBatchTransferChallengeHex("${localCred.handle}","${recipientsCSV}","${amountsCSV}","${memo}")`))
@@ -337,7 +493,7 @@ export function DemoPage({
         setStatus({ text: `Batch transfer signed (${sigHex.slice(0, 20)}...).`, err: false });
       }
     } catch (e) {
-      setStatus({ text: e instanceof Error ? e.message : String(e), err: true });
+      setStatus({ text: formatReadableError(e), err: true });
     } finally {
       setBusy(false);
     }
@@ -345,7 +501,7 @@ export function DemoPage({
 
   const addSessionKey = async () => {
     setBusy(true);
-    setStatus(null);
+    setStatus({ text: "Processing request & awaiting confirmation...", err: false, loading: true });
     try {
       if (!localCred) throw new Error("Create a hardware Passkey wallet first in the Create tab.");
       const keyId = sessionKeyId.trim().toLowerCase().replace(/[^a-z0-9_-]/g, "") || "bot-1";
@@ -368,10 +524,11 @@ export function DemoPage({
         : new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(`add_session:${keyId}:${pubHex}`)));
 
       const { adHex, cdStr, sigHex } = await signPasskeyChallenge(chBytes);
+      persistSessionKey(keyId, { privHex, pubHex });
       setLocalSessionKeys((prev) => ({ ...prev, [keyId]: { privHex, pubHex } }));
 
       if (relayerActive && localCred.onChain) {
-        setStatus({ text: `Registering Ed25519 session key "${keyId}" on ${CHAIN_ID}...`, err: false });
+        setStatus({ text: `Registering Ed25519 session key "${keyId}" on ${CHAIN_ID}...`, err: false, loading: true });
         const data = await postRelay({
           action: "add_session",
           accountId: localCred.handle,
@@ -395,7 +552,7 @@ export function DemoPage({
         setStatus({ text: `Session key "${keyId}" signed (${pubHex.slice(0, 14)}...).`, err: false });
       }
     } catch (e) {
-      setStatus({ text: e instanceof Error ? e.message : String(e), err: true });
+      setStatus({ text: formatReadableError(e), err: true });
     } finally {
       setBusy(false);
     }
@@ -403,12 +560,16 @@ export function DemoPage({
 
   const executeSessionSend = async (keyId: string) => {
     setBusy(true);
-    setStatus(null);
+    setStatus({ text: "Processing request & awaiting confirmation...", err: false, loading: true });
     try {
       if (!localCred?.onChain) throw new Error("Requires an on-chain Passkey account.");
       const kp = localSessionKeys[keyId];
       if (!kp) throw new Error(`Local Ed25519 private key for "${keyId}" not found in browser memory.`);
-      const to = sessTo.trim() || DEFAULT_RECIPIENT;
+      const to = sessTo.trim();
+      if (!/^g1[a-z0-9]{38}$/.test(to)) throw new Error("Enter a valid session recipient address (g1...).");
+      const sessAmtFloat = Number(sessAmt || "0");
+      if (!Number.isFinite(sessAmtFloat) || sessAmtFloat <= 0) throw new Error("Enter a valid session transfer amount.");
+      enforceAppPolicies([{ to, amountGnot: sessAmtFloat }]);
       const microAmt = Math.max(1, Math.round(Number(sessAmt || "0.05") * 1e6));
       const memo = "session-1click";
 
@@ -435,7 +596,7 @@ export function DemoPage({
         gasUsed: data.gasUsed,
       });
     } catch (e) {
-      setStatus({ text: e instanceof Error ? e.message : String(e), err: true });
+      setStatus({ text: formatReadableError(e), err: true });
     } finally {
       setBusy(false);
     }
@@ -443,7 +604,7 @@ export function DemoPage({
 
   const revokeSession = async (keyId: string) => {
     setBusy(true);
-    setStatus(null);
+    setStatus({ text: "Processing request & awaiting confirmation...", err: false, loading: true });
     try {
       if (!localCred?.onChain) throw new Error("Requires an on-chain Passkey account.");
       const chBytes = fromHex(await qevalString(`ComputeSessionRevokeChallengeHex("${localCred.handle}","${keyId}")`));
@@ -464,7 +625,7 @@ export function DemoPage({
         gasUsed: data.gasUsed,
       });
     } catch (e) {
-      setStatus({ text: e instanceof Error ? e.message : String(e), err: true });
+      setStatus({ text: formatReadableError(e), err: true });
     } finally {
       setBusy(false);
     }
@@ -472,7 +633,7 @@ export function DemoPage({
 
   const configureGuardians = async () => {
     setBusy(true);
-    setStatus(null);
+    setStatus({ text: "Processing request & awaiting confirmation...", err: false, loading: true });
     try {
       if (!localCred) throw new Error("Create a hardware Passkey wallet first in the Create tab.");
       const guardiansCSV = guardiansInput.split(",").map((s) => s.trim()).filter(Boolean).join(",");
@@ -501,7 +662,7 @@ export function DemoPage({
         setStatus({ text: `Guardians configuration signed (${sigHex.slice(0, 20)}...).`, err: false });
       }
     } catch (e) {
-      setStatus({ text: e instanceof Error ? e.message : String(e), err: true });
+      setStatus({ text: formatReadableError(e), err: true });
     } finally {
       setBusy(false);
     }
@@ -509,16 +670,17 @@ export function DemoPage({
 
   const authorizeCrossRealmAction = async () => {
     setBusy(true);
-    setStatus(null);
+    setStatus({ text: "Processing request & awaiting confirmation...", err: false, loading: true });
     try {
       if (!localCred) throw new Error("Create a hardware Passkey wallet first in the Create tab.");
-      const scope = authScope.trim() || "dao.vote";
-      const payload = authPayload.trim() || "prop42:yes";
-      let callerAddr = DEFAULT_RECIPIENT;
+      const scope = authScope.trim();
+      const payload = authPayload.trim();
+      if (!scope || !payload) throw new Error("Enter both an action scope and payload.");
+      let callerAddr = VAULT_PATH.split("/")[2] || "";
       if (relayerActive) {
         const info = await fetch("/api/relay").then((r) => r.json()).catch(() => null);
         if (info?.vaultPath) {
-          callerAddr = info.vaultPath.split("/")[2] || DEFAULT_RECIPIENT;
+          callerAddr = info.vaultPath.split("/")[2] || callerAddr;
         }
       }
       const chBytes = localCred.onChain
@@ -547,7 +709,7 @@ export function DemoPage({
         setStatus({ text: `AuthorizeAction("${scope}") signed (${sigHex.slice(0, 20)}...).`, err: false });
       }
     } catch (e) {
-      setStatus({ text: e instanceof Error ? e.message : String(e), err: true });
+      setStatus({ text: formatReadableError(e), err: true });
     } finally {
       setBusy(false);
     }
@@ -569,7 +731,7 @@ export function DemoPage({
             className="inline-flex cursor-pointer items-center gap-2.5 font-[Plus_Jakarta_Sans] text-[16.5px] font-bold tracking-[-0.02em] text-white"
           >
             <BrandMark size={22} />
-            <span>{app.name}</span>
+            <span>{appName}</span>
           </button>
           <div className="flex items-center gap-5 text-[13px] font-medium text-[#94a3b8]">
             <button type="button" onClick={() => navigate("/dashboard")} className="cursor-pointer hover:text-white">
@@ -585,10 +747,10 @@ export function DemoPage({
       <main className="mx-auto max-w-[600px] px-5 pt-10 pb-16">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3 text-[12.5px] text-[#94a3b8]">
           <span className="font-mono">
-            {CHAIN_ID} v3 · {liveStats ? `${liveStats.accounts} accounts · ${liveStats.transactions} txs · ${(liveStats.totalVolumeUgnot / 1e6).toFixed(2)} GNOT` : `Syncing ${CHAIN_ID}...`}
+            {appName} · {accounts.length} {accounts.length === 1 ? "wallet" : "wallets"} in this browser
           </span>
           <a
-            href={`${GNOWEB_VAULT_URL}:${selected}`}
+            href={selected ? `${GNOWEB_VAULT_URL}:${selected}` : GNOWEB_VAULT_URL}
             target="_blank"
             rel="noreferrer"
             className="font-mono text-[#818cf8] hover:text-white"
@@ -616,33 +778,73 @@ export function DemoPage({
 
         <section className="overflow-hidden rounded-[20px] border border-white/[0.1] bg-[#11131a] shadow-[0_28px_70px_rgba(0,0,0,0.5)]">
           <div style={{ backgroundColor: accent }} className="p-6.5 text-white">
-            <div className="flex items-center justify-between text-[13px] text-white/80">
-              <span className="font-mono font-medium text-white">{selected}.gno</span>
-              <span className="font-mono text-[11.5px] text-white/90">
-                {relayerActive ? "Gasless Relayer Active" : "Passkey Smart Account"}
+            <div className="flex items-center justify-between gap-2 text-[13px] text-white/80">
+              <span className="font-mono font-medium text-white">
+                {selected ? `${selected}.gno` : "No active account"}
               </span>
+              <div className="flex items-center gap-2">
+                {selected && accountData && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSignMsgOpen(true);
+                        setSignMsgErr(null);
+                        setSignMsgResult(null);
+                      }}
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-white/25 bg-black/20 px-2.5 py-1 font-sans text-[11.5px] font-semibold text-white transition-colors hover:bg-black/35"
+                    >
+                      <FileSignature className="h-3 w-3" />
+                      Sign Message
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setExportOpen(true);
+                        setExportUnlocked(false);
+                        setExportErr(null);
+                        setExportSuccess(null);
+                      }}
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-white/25 bg-black/20 px-2.5 py-1 font-sans text-[11.5px] font-semibold text-white transition-colors hover:bg-black/35"
+                    >
+                      <Download className="h-3 w-3" />
+                      Export Wallet
+                    </button>
+                  </>
+                )}
+                <span className="font-mono text-[11.5px] text-white/90">
+                  {relayerActive ? "Gasless Relayer Active" : "Passkey Smart Account"}
+                </span>
+              </div>
             </div>
-            <Skeleton data={loadingAcct ? null : accountData} sample={SAMPLE_ACCOUNT} id="demo-wallet-balance">
-              {(resolved) => (
-                <>
-                  <div className="mt-4 flex flex-wrap items-baseline justify-between gap-3">
-                    <div className="font-[Plus_Jakarta_Sans] text-[38px] font-extrabold leading-[1.05] tracking-[-0.04em] tabular-nums">
-                      {(resolved.balanceUgnot / 1e6).toFixed(2)} GNOT
-                    </div>
-                    <div className="font-mono text-[16px] font-bold text-white/90 tabular-nums">
-                      {(lkrBalance / 1e6).toFixed(2)} LKR
-                    </div>
+            {loadingAcct ? (
+              <div className="mt-4 space-y-2.5">
+                <div className="h-9 w-44 animate-pulse rounded-lg bg-white/15" />
+                <div className="h-4 w-64 animate-pulse rounded bg-white/10" />
+              </div>
+            ) : accountData ? (
+              <>
+                <div className="mt-4 flex flex-wrap items-baseline justify-between gap-3">
+                  <div className="font-[Plus_Jakarta_Sans] text-[38px] font-extrabold leading-[1.05] tracking-[-0.04em] tabular-nums">
+                    {(accountData.balanceUgnot / 1e6).toFixed(2)} GNOT
                   </div>
-                  <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 font-mono text-[11.5px] text-white/80">
-                    <span>{resolved.alg === -8 ? "Ed25519 (-8)" : "NIST P-256 (-7)"}</span>
-                    <span>nonce {resolved.nonce ?? 0}</span>
-                    <span>signCount {resolved.lastSignCount ?? 0}</span>
-                    <span>guardians {resolved.guardianCount ?? 0}</span>
-                    <span>sessions {resolved.sessionCount ?? 0}</span>
+                  <div className="font-mono text-[16px] font-bold text-white/90 tabular-nums">
+                    {(lkrBalance / 1e6).toFixed(2)} LKR
                   </div>
-                </>
-              )}
-            </Skeleton>
+                </div>
+                <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 font-mono text-[11.5px] text-white/80">
+                  <span>{accountData.alg === -8 ? "Ed25519 (-8)" : "NIST P-256 (-7)"}</span>
+                  <span>nonce {accountData.nonce ?? 0}</span>
+                  <span>signCount {accountData.lastSignCount ?? 0}</span>
+                  <span>guardians {accountData.guardianCount ?? 0}</span>
+                  <span>sessions {accountData.sessionCount ?? 0}</span>
+                </div>
+              </>
+            ) : (
+              <div className="mt-4 text-[13px] text-white/80">
+                No on-chain smart accounts found on this RPC yet. Create a real Passkey wallet below.
+              </div>
+            )}
           </div>
 
           <div className="grid grid-cols-5 border-b border-white/[0.08] bg-[#0e1017]">
@@ -684,12 +886,12 @@ export function DemoPage({
           <div className="p-6">
             {tab === "create" && (
               <div>
-                <label className="mb-1.5 block text-[12.5px] font-semibold text-[#94a3b8]">Smart Account Handle</label>
-                <input
+                <Label className="mb-1.5">Smart Account Handle</Label>
+                <Input
                   value={handleInput}
                   onChange={(e) => setHandleInput(e.target.value)}
                   placeholder="yourname"
-                  className="mb-4 w-full rounded-[10px] border border-white/[0.12] bg-[#0c0e14] px-3.5 py-2.5 text-[14px] text-white outline-none focus:border-[#6366f1]"
+                  className="mb-4"
                 />
                 <motion.button
                   type="button"
@@ -726,27 +928,25 @@ export function DemoPage({
                     </button>
                   ))}
                 </div>
-                <label className="mb-1 block text-[12px] font-semibold text-[#94a3b8]">Recipient (Gno address)</label>
-                <input
+                <Label className="mb-1.5">Recipient (Gno address)</Label>
+                <Input
                   value={recipientInput}
                   onChange={(e) => setRecipientInput(e.target.value)}
-                  className="mb-3 w-full rounded-[10px] border border-white/[0.12] bg-[#0c0e14] px-3.5 py-2 font-mono text-[12.5px] text-white outline-none focus:border-[#6366f1]"
+                  className="mb-3 font-mono text-[12.5px]"
                 />
                 <div className="mb-4 grid grid-cols-2 gap-2.5">
                   <div>
-                    <label className="mb-1 block text-[12px] font-semibold text-[#94a3b8]">Amount ({asset.toUpperCase()})</label>
-                    <input
+                    <Label className="mb-1.5">Amount ({asset.toUpperCase()})</Label>
+                    <Input
                       value={amountInput}
                       onChange={(e) => setAmountInput(e.target.value)}
-                      className="w-full rounded-[10px] border border-white/[0.12] bg-[#0c0e14] px-3 py-2 text-[13.5px] text-white outline-none focus:border-[#6366f1]"
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-[12px] font-semibold text-[#94a3b8]">Memo</label>
-                    <input
+                    <Label className="mb-1.5">Memo</Label>
+                    <Input
                       value={memoInput}
                       onChange={(e) => setMemoInput(e.target.value)}
-                      className="w-full rounded-[10px] border border-white/[0.12] bg-[#0c0e14] px-3 py-2 text-[13.5px] text-white outline-none focus:border-[#6366f1]"
                     />
                   </div>
                 </div>
@@ -781,7 +981,7 @@ export function DemoPage({
                 </div>
                 {batchRows.map((row, idx) => (
                   <div key={idx} className="flex items-center gap-2">
-                    <input
+                    <Input
                       value={row.to}
                       onChange={(e) => {
                         const next = [...batchRows];
@@ -789,9 +989,9 @@ export function DemoPage({
                         setBatchRows(next);
                       }}
                       placeholder="g1..."
-                      className="min-w-0 flex-1 rounded-[10px] border border-white/[0.12] bg-[#0c0e14] px-3 py-2 font-mono text-[12px] text-white outline-none focus:border-[#6366f1]"
+                      className="min-w-0 flex-1 font-mono text-[12px]"
                     />
-                    <input
+                    <Input
                       value={row.amount}
                       onChange={(e) => {
                         const next = [...batchRows];
@@ -799,7 +999,7 @@ export function DemoPage({
                         setBatchRows(next);
                       }}
                       placeholder="0.05"
-                      className="w-22 rounded-[10px] border border-white/[0.12] bg-[#0c0e14] px-2.5 py-2 text-[12.5px] text-white outline-none focus:border-[#6366f1]"
+                      className="w-24 text-[12.5px]"
                     />
                     {batchRows.length > 1 && (
                       <button
@@ -812,11 +1012,10 @@ export function DemoPage({
                     )}
                   </div>
                 ))}
-                <input
+                <Input
                   value={batchMemo}
                   onChange={(e) => setBatchMemo(e.target.value)}
                   placeholder="Batch memo"
-                  className="w-full rounded-[10px] border border-white/[0.12] bg-[#0c0e14] px-3 py-2 text-[13px] text-white outline-none focus:border-[#6366f1]"
                 />
                 <motion.button
                   type="button"
@@ -835,35 +1034,35 @@ export function DemoPage({
               <div className="space-y-4">
                 <div className="grid grid-cols-2 gap-2.5">
                   <div>
-                    <label className="mb-1 block text-[11.5px] font-semibold text-[#94a3b8]">Session Key ID</label>
-                    <input
+                    <Label className="mb-1.5 text-[11.5px]">Session Key ID</Label>
+                    <Input
                       value={sessionKeyId}
                       onChange={(e) => setSessionKeyId(e.target.value)}
-                      className="w-full rounded-[10px] border border-white/[0.12] bg-[#0c0e14] px-3 py-2 font-mono text-[12.5px] text-white outline-none focus:border-[#6366f1]"
+                      className="font-mono text-[12.5px]"
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-[11.5px] font-semibold text-[#94a3b8]">Valid Blocks</label>
-                    <input
+                    <Label className="mb-1.5 text-[11.5px]">Valid Blocks</Label>
+                    <Input
                       value={sessionBlocks}
                       onChange={(e) => setSessionBlocks(e.target.value)}
-                      className="w-full rounded-[10px] border border-white/[0.12] bg-[#0c0e14] px-3 py-2 text-[12.5px] text-white outline-none focus:border-[#6366f1]"
+                      className="text-[12.5px]"
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-[11.5px] font-semibold text-[#94a3b8]">Max / Tx (GNOT)</label>
-                    <input
+                    <Label className="mb-1.5 text-[11.5px]">Max / Tx (GNOT)</Label>
+                    <Input
                       value={sessionMaxPerTx}
                       onChange={(e) => setSessionMaxPerTx(e.target.value)}
-                      className="w-full rounded-[10px] border border-white/[0.12] bg-[#0c0e14] px-3 py-2 text-[12.5px] text-white outline-none focus:border-[#6366f1]"
+                      className="text-[12.5px]"
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-[11.5px] font-semibold text-[#94a3b8]">Total Allowance (GNOT)</label>
-                    <input
+                    <Label className="mb-1.5 text-[11.5px]">Total Allowance (GNOT)</Label>
+                    <Input
                       value={sessionAllowance}
                       onChange={(e) => setSessionAllowance(e.target.value)}
-                      className="w-full rounded-[10px] border border-white/[0.12] bg-[#0c0e14] px-3 py-2 text-[12.5px] text-white outline-none focus:border-[#6366f1]"
+                      className="text-[12.5px]"
                     />
                   </div>
                 </div>
@@ -882,17 +1081,17 @@ export function DemoPage({
                   <div className="space-y-2 border-t border-white/[0.08] pt-3">
                     <div className="text-[12px] font-semibold text-[#94a3b8]">On-Chain Sessions ({selected}.gno)</div>
                     <div className="grid grid-cols-2 gap-2">
-                      <input
+                      <Input
                         value={sessTo}
                         onChange={(e) => setSessTo(e.target.value)}
                         placeholder="Recipient g1..."
-                        className="rounded-lg border border-white/[0.1] bg-[#0c0e14] px-2.5 py-1.5 font-mono text-[11.5px] text-white"
+                        className="h-8.5 font-mono text-[11.5px]"
                       />
-                      <input
+                      <Input
                         value={sessAmt}
                         onChange={(e) => setSessAmt(e.target.value)}
                         placeholder="0.05 GNOT"
-                        className="rounded-lg border border-white/[0.1] bg-[#0c0e14] px-2.5 py-1.5 text-[11.5px] text-white"
+                        className="h-8.5 text-[11.5px]"
                       />
                     </div>
                     {accountData.sessions.map((sk) => (
@@ -939,14 +1138,14 @@ export function DemoPage({
             {tab === "guardians" && (
               <div className="space-y-4">
                 <div>
-                  <label className="mb-1.5 block text-[12px] font-semibold text-[#94a3b8]">
+                  <Label className="mb-1.5">
                     2-of-N Guardian Addresses (comma-separated, 2 to 5)
-                  </label>
-                  <textarea
+                  </Label>
+                  <Textarea
                     rows={2}
                     value={guardiansInput}
                     onChange={(e) => setGuardiansInput(e.target.value)}
-                    className="mb-3 w-full rounded-[10px] border border-white/[0.12] bg-[#0c0e14] px-3 py-2 font-mono text-[12px] text-white outline-none focus:border-[#6366f1]"
+                    className="mb-3 font-mono text-[12px]"
                   />
                   <motion.button
                     type="button"
@@ -968,17 +1167,17 @@ export function DemoPage({
                 <div className="border-t border-white/[0.08] pt-4">
                   <div className="mb-2 text-[12px] font-semibold text-[#94a3b8]">Cross-Realm AuthorizeAction Hook</div>
                   <div className="mb-2.5 grid grid-cols-2 gap-2">
-                    <input
+                    <Input
                       value={authScope}
                       onChange={(e) => setAuthScope(e.target.value)}
                       placeholder="dao.vote"
-                      className="rounded-[10px] border border-white/[0.12] bg-[#0c0e14] px-3 py-2 font-mono text-[12px] text-white"
+                      className="font-mono text-[12px]"
                     />
-                    <input
+                    <Input
                       value={authPayload}
                       onChange={(e) => setAuthPayload(e.target.value)}
                       placeholder="prop42:yes"
-                      className="rounded-[10px] border border-white/[0.12] bg-[#0c0e14] px-3 py-2 font-mono text-[12px] text-white"
+                      className="font-mono text-[12px]"
                     />
                   </div>
                   <button
@@ -995,19 +1194,31 @@ export function DemoPage({
 
             {status && (
               <div
-                className={`mt-3.5 rounded-[9px] px-3 py-2.5 text-[12.5px] font-medium ${
+                role={status.err ? "alert" : "status"}
+                className={`mt-3.5 flex items-start gap-2.5 rounded-[10px] border px-3.5 py-3 text-[12.5px] font-medium ${
                   status.err
-                    ? "bg-red-500/15 text-red-300"
-                    : "bg-emerald-500/15 text-emerald-300"
+                    ? "border-red-500/35 bg-red-500/12 text-red-200"
+                    : status.loading
+                    ? "border-[#6366f1]/40 bg-[#6366f1]/12 text-[#c7d2fe]"
+                    : "border-emerald-500/35 bg-emerald-500/12 text-emerald-200"
                 }`}
               >
-                <div>{status.text}</div>
-                {status.txHash && (
-                  <div className="mt-1.5 font-mono text-[11px] text-emerald-200/90 break-all">
-                    TxHash: {status.txHash}
-                    {status.gasUsed ? ` · Gas: ${Number(status.gasUsed).toLocaleString()}` : ""}
-                  </div>
+                {status.loading ? (
+                  <Loader2 className="mt-0.5 h-4 w-4 shrink-0 animate-spin" />
+                ) : status.err ? (
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                ) : (
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
                 )}
+                <div className="min-w-0 flex-1">
+                  <div>{status.text}</div>
+                  {status.txHash && (
+                    <div className="mt-1.5 font-mono text-[11px] text-emerald-200/90 break-all">
+                      TxHash: {status.txHash}
+                      {status.gasUsed ? ` · Gas: ${Number(status.gasUsed).toLocaleString()}` : ""}
+                    </div>
+                  )}
+                </div>
               </div>
             )}
 
@@ -1040,6 +1251,266 @@ export function DemoPage({
           </section>
         )}
       </main>
+
+      {/* shadcn Modal: Sign Arbitrary Message with Hardware Passkey */}
+      <Dialog
+        open={signMsgOpen}
+        onOpenChange={(v) => {
+          setSignMsgOpen(v);
+          if (!v) {
+            setSignMsgErr(null);
+            setSignMsgResult(null);
+          }
+        }}
+      >
+        <DialogContent onClose={() => setSignMsgOpen(false)}>
+          <DialogHeader>
+            <DialogTitle>Sign Message ({selected}.gno)</DialogTitle>
+            <DialogDescription>
+              Produce a verifiable hardware Passkey signature over any arbitrary message or login challenge.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-4">
+            <div>
+              <Label className="mb-1.5">Message</Label>
+              <Textarea
+                rows={3}
+                value={signMsgText}
+                onChange={(e) => {
+                  setSignMsgText(e.target.value);
+                  setSignMsgErr(null);
+                }}
+                placeholder="Enter a message to sign..."
+              />
+            </div>
+            {signMsgErr && (
+              <div role="alert" className="flex items-start gap-2 rounded-lg border border-red-500/35 bg-red-500/12 px-3 py-2 text-[12.5px] text-red-200">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>{signMsgErr}</span>
+              </div>
+            )}
+            {signMsgResult && (
+              <div role="status" className="grid gap-2 rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-3 font-mono text-[11px] text-emerald-200">
+                <div className="flex items-center gap-1.5 font-sans text-[12px] font-semibold">
+                  <CheckCircle2 className="h-4 w-4 shrink-0" />
+                  Hardware Passkey signature verified
+                </div>
+                <div className="truncate">SHA-256: {signMsgResult.digestHex}</div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="truncate">Sig: {signMsgResult.sigHex}</span>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-7 shrink-0 px-2 text-[11px]"
+                    onClick={async () => {
+                      await navigator.clipboard.writeText(signMsgResult.sigHex);
+                      setCopiedKeyId("sigmsg");
+                      setTimeout(() => setCopiedKeyId(null), 1100);
+                    }}
+                  >
+                    {copiedKeyId === "sigmsg" ? <Check className="h-3 w-3 text-emerald-300" /> : <Copy className="h-3 w-3" />}
+                  </Button>
+                </div>
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" disabled={signMsgBusy} onClick={() => setSignMsgOpen(false)}>
+              Close
+            </Button>
+            <Button
+              disabled={signMsgBusy}
+              onClick={async () => {
+                const msg = signMsgText.trim();
+                if (!msg) {
+                  setSignMsgErr("Enter a message to sign first.");
+                  return;
+                }
+                setSignMsgBusy(true);
+                setSignMsgErr(null);
+                setSignMsgResult(null);
+                try {
+                  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(msg)));
+                  const { sigHex } = await signPasskeyChallenge(digest);
+                  setSignMsgResult({ digestHex: toHex(digest), sigHex });
+                } catch (e) {
+                  setSignMsgErr(formatReadableError(e, "Message signing failed."));
+                } finally {
+                  setSignMsgBusy(false);
+                }
+              }}
+            >
+              {signMsgBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileSignature className="h-4 w-4" />}
+              {signMsgBusy ? "Waiting for Passkey..." : "Sign with Passkey"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* shadcn Modal: Passkey-Gated Export Wallet */}
+      <Dialog
+        open={exportOpen}
+        onOpenChange={(v) => {
+          setExportOpen(v);
+          if (!v) {
+            setExportUnlocked(false);
+            setExportErr(null);
+            setExportSuccess(null);
+          }
+        }}
+      >
+        <DialogContent onClose={() => setExportOpen(false)}>
+          <DialogHeader>
+            <DialogTitle>Export Wallet ({selected}.gno)</DialogTitle>
+            <DialogDescription>
+              Verify with your hardware Passkey to unlock your portable Ed25519 keys and full on-chain ownership bundle.
+            </DialogDescription>
+          </DialogHeader>
+
+          {!exportUnlocked ? (
+            <div className="grid gap-4">
+              <div className="rounded-xl border border-white/[0.08] bg-[#0c0e14] p-4 text-[12.5px] leading-relaxed text-[#94a3b8]">
+                Hardware Passkey private keys stay inside your device Secure Enclave. Confirming with Passkey unlocks your portable Ed25519 keys and lets you export your verifiable Smart Account bundle.
+              </div>
+              {exportErr && (
+                <div role="alert" className="flex items-start gap-2 rounded-lg border border-red-500/35 bg-red-500/12 px-3 py-2 text-[12.5px] text-red-200">
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>{exportErr}</span>
+                </div>
+              )}
+              <DialogFooter>
+                <Button variant="outline" disabled={exportBusy} onClick={() => setExportOpen(false)}>
+                  Cancel
+                </Button>
+                <Button
+                  disabled={exportBusy}
+                  onClick={async () => {
+                    setExportBusy(true);
+                    setExportErr(null);
+                    try {
+                      const ch = crypto.getRandomValues(new Uint8Array(32));
+                      await signPasskeyChallenge(ch);
+                      setExportUnlocked(true);
+                      setExportSuccess("Passkey verified. Wallet export unlocked.");
+                    } catch (e) {
+                      setExportErr(formatReadableError(e, "Passkey verification failed."));
+                    } finally {
+                      setExportBusy(false);
+                    }
+                  }}
+                >
+                  {exportBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <KeyRound className="h-4 w-4" />}
+                  {exportBusy ? "Verifying Passkey..." : "Verify with Passkey"}
+                </Button>
+              </DialogFooter>
+            </div>
+          ) : (
+            <div className="grid gap-4">
+              {exportSuccess && (
+                <div role="status" className="flex items-center gap-2 rounded-lg border border-emerald-500/35 bg-emerald-500/12 px-3 py-2 text-[12.5px] text-emerald-200">
+                  <CheckCircle2 className="h-4 w-4 shrink-0" />
+                  <span>{exportSuccess}</span>
+                </div>
+              )}
+              {exportErr && (
+                <div role="alert" className="flex items-center gap-2 rounded-lg border border-red-500/35 bg-red-500/12 px-3 py-2 text-[12.5px] text-red-200">
+                  <AlertCircle className="h-4 w-4 shrink-0" />
+                  <span>{exportErr}</span>
+                </div>
+              )}
+
+              <div>
+                <Label className="mb-1.5">NIST P-256 Public Key (On-Chain)</Label>
+                <div className="flex items-center justify-between gap-2 rounded-lg border border-white/[0.08] bg-[#0c0e14] px-3 py-2 font-mono text-[11.5px] text-[#e2e8f0]">
+                  <span className="truncate">{localCred?.pubKey || "Stored on-chain"}</span>
+                  {localCred?.pubKey && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-7 shrink-0 px-2 text-[11px]"
+                      onClick={async () => {
+                        await navigator.clipboard.writeText(localCred.pubKey);
+                        setCopiedKeyId("p256");
+                        setTimeout(() => setCopiedKeyId(null), 1100);
+                      }}
+                    >
+                      {copiedKeyId === "p256" ? <Check className="h-3 w-3 text-[#818cf8]" /> : <Copy className="h-3 w-3" />}
+                    </Button>
+                  )}
+                </div>
+              </div>
+
+              <div>
+                <Label className="mb-1.5">Exportable Ed25519 Private Keys</Label>
+                {Object.keys(localSessionKeys).length === 0 ? (
+                  <div className="rounded-lg border border-dashed border-white/[0.1] bg-[#0c0e14] p-3 text-[12px] text-[#94a3b8]">
+                    No delegated Ed25519 keys yet. Create one in the Sessions tab to export a portable Ed25519 private key.
+                  </div>
+                ) : (
+                  <div className="grid max-h-36 gap-2 overflow-y-auto">
+                    {Object.entries(localSessionKeys).map(([kId, pair]) => (
+                      <div key={kId} className="flex items-center justify-between gap-2 rounded-lg border border-white/[0.08] bg-[#0c0e14] px-3 py-2 font-mono text-[11px]">
+                        <div className="min-w-0">
+                          <div className="font-semibold text-white">{kId}</div>
+                          <div className="truncate text-amber-300/90">{pair.privHex}</div>
+                        </div>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-7 shrink-0 px-2 text-[11px]"
+                          onClick={async () => {
+                            await navigator.clipboard.writeText(pair.privHex);
+                            setCopiedKeyId(kId);
+                            setExportSuccess(`Copied Ed25519 private key for "${kId}". Keep it secret.`);
+                            setTimeout(() => setCopiedKeyId(null), 1100);
+                          }}
+                        >
+                          {copiedKeyId === kId ? <Check className="h-3 w-3 text-emerald-300" /> : <Copy className="h-3 w-3" />}
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <DialogFooter>
+                <Button variant="outline" onClick={() => setExportOpen(false)}>
+                  Close
+                </Button>
+                <Button
+                  onClick={() => {
+                    const bundle = {
+                      schema: "lockr.wallet.export.v1",
+                      exportedAt: new Date().toISOString(),
+                      chainId: CHAIN_ID,
+                      vaultPath: VAULT_PATH,
+                      handle: selected,
+                      p256PublicKeyHex: localCred?.pubKey || null,
+                      exportableEd25519Keys: localSessionKeys,
+                      balances: {
+                        gnot: ((accountData?.balanceUgnot ?? 0) / 1e6).toFixed(6),
+                        lkr: (lkrBalance / 1e6).toFixed(6),
+                      },
+                      account: accountData,
+                    };
+                    const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: "application/json" });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement("a");
+                    a.href = url;
+                    a.download = `${selected}-lockr-wallet-export.json`;
+                    a.click();
+                    URL.revokeObjectURL(url);
+                    setExportSuccess(`Downloaded ${selected}-lockr-wallet-export.json`);
+                  }}
+                >
+                  <Download className="h-4 w-4" />
+                  Download Full JSON
+                </Button>
+              </DialogFooter>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

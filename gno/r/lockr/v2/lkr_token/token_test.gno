@@ -5,7 +5,7 @@ import (
 )
 
 func TestLKRTokenFaucetAndTransfer(cur realm, t *testing.T) {
-	alice := address("g1ww8skjy9zvn6wg4pcky8r6pktk3jmhw8xw0u38")
+	alice := address("g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5")
 	bob := address("g1akeqsvhucjt8gf5yupyzjxsjd29wv8fayng37c")
 	testing.SetRealm(testing.NewUserRealm(alice))
 

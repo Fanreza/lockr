@@ -6,12 +6,81 @@
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
 }
 
+:root {
+  --ease-out-quint: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out-quint: cubic-bezier(0.77, 0, 0.175, 1);
+}
+
 @layer base {
   html {
     scroll-behavior: smooth;
     font-family: var(--font-sans);
+    background-color: #090a0f;
+    color: #fafafb;
   }
   h1, h2, h3, h4 {
     font-family: var(--font-display);
+  }
+}
+
+/* Compositor-friendly SVG animations (stroke-dashoffset & transform) */
+@keyframes lockr-flow {
+  from {
+    stroke-dashoffset: 164;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes lockr-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes lockr-spin-rev {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+.lockr-svg-flow {
+  animation: lockr-flow 2.4s linear infinite;
+}
+
+.lockr-svg-flow-fast {
+  animation: lockr-flow 1.65s linear infinite;
+}
+
+.lockr-svg-flow-slow {
+  animation: lockr-flow 3.1s linear infinite;
+}
+
+.lockr-svg-spin-slow {
+  animation: lockr-spin 26s linear infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.lockr-svg-spin-reverse {
+  animation: lockr-spin-rev 19s linear infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lockr-svg-flow,
+  .lockr-svg-flow-fast,
+  .lockr-svg-flow-slow,
+  .lockr-svg-spin-slow,
+  .lockr-svg-spin-reverse {
+    animation: none;
   }
 }

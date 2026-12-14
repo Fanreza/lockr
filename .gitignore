@@ -7,3 +7,5 @@ dist/
 *.tsbuildinfo
 docs/*.mp4
 docs/ELEVENLABS_VOICEOVER.txt
+
+.local-gno/
