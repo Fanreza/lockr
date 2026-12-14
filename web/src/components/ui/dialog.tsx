@@ -42,7 +42,7 @@ export function Dialog({ open, onOpenChange, children }: DialogProps) {
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: 6 }}
             transition={{ duration: 0.2, ease: EASE_OUT }}
-            className="relative z-10 w-full max-w-[460px]"
+            className="relative z-10 w-full max-w-[500px] min-w-0"
           >
             {children}
           </motion.div>
@@ -65,7 +65,7 @@ export function DialogContent({
     <div
       data-slot="dialog-content"
       className={cn(
-        "relative w-full rounded-2xl border border-white/[0.12] bg-[#11131a] p-6 text-[#fafafb] shadow-[0_32px_96px_rgba(0,0,0,0.72)]",
+        "relative w-full min-w-0 max-h-[90vh] overflow-x-hidden overflow-y-auto rounded-2xl border border-white/[0.12] bg-[#11131a] p-6 text-[#fafafb] shadow-[0_32px_96px_rgba(0,0,0,0.72)]",
         className
       )}
     >

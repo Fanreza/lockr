@@ -692,28 +692,28 @@ export function DocsPage({
   };
 
   return (
-    <div className="min-h-screen bg-[#090a0f] text-[#fafafb]">
+    <div className="min-h-screen overflow-x-clip bg-[#090a0f] text-[#fafafb]">
       {/* Sticky Top Header */}
       <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-[#090a0f]/90 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-4 px-5 py-3 lg:px-7">
-          <div className="flex items-center gap-3">
+        <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-2 px-3 py-3 sm:gap-4 sm:px-5 lg:px-7">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             <button
               type="button"
               onClick={() => setMobileNavOpen((v) => !v)}
               aria-label="Toggle docs navigation"
-              className="grid h-9 w-9 cursor-pointer place-items-center rounded-lg border border-white/[0.1] text-[#cbd5e1] lg:hidden"
+              className="grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-lg border border-white/[0.1] text-[#cbd5e1] lg:hidden"
             >
               {mobileNavOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
             </button>
             <button
               type="button"
               onClick={() => navigate("/")}
-              className="inline-flex cursor-pointer items-center gap-2.5 font-[Plus_Jakarta_Sans] text-[17px] font-bold tracking-[-0.025em] text-white"
+              className="inline-flex shrink-0 cursor-pointer items-center gap-2 font-[Plus_Jakarta_Sans] text-[17px] font-bold tracking-[-0.025em] text-white"
             >
               <BrandMark size={22} />
               Lockr
             </button>
-            <span className="rounded-md border border-[#6366f1]/35 bg-[#6366f1]/15 px-2 py-0.5 font-mono text-[11px] font-semibold text-[#a5b4fc]">
+            <span className="shrink-0 rounded-md border border-[#6366f1]/35 bg-[#6366f1]/15 px-2 py-0.5 font-mono text-[11px] font-semibold text-[#a5b4fc]">
               Docs
             </span>
           </div>
@@ -729,8 +729,8 @@ export function DocsPage({
             />
           </div>
 
-          <div className="flex items-center gap-2">
-            <Button variant="ghost" size="sm" onClick={() => navigate("/demo")}>
+          <div className="flex shrink-0 items-center gap-2">
+            <Button variant="ghost" size="sm" className="hidden sm:inline-flex" onClick={() => navigate("/demo")}>
               Live Demo
             </Button>
             <Button size="sm" onClick={() => navigate("/dashboard")}>

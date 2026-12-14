@@ -1270,8 +1270,8 @@ export function DemoPage({
               Produce a verifiable hardware Passkey signature over any arbitrary message or login challenge.
             </DialogDescription>
           </DialogHeader>
-          <div className="grid gap-4">
-            <div>
+          <div className="flex min-w-0 flex-col gap-4">
+            <div className="min-w-0">
               <Label className="mb-1.5">Message</Label>
               <Textarea
                 rows={3}
@@ -1284,20 +1284,20 @@ export function DemoPage({
               />
             </div>
             {signMsgErr && (
-              <div role="alert" className="flex items-start gap-2 rounded-lg border border-red-500/35 bg-red-500/12 px-3 py-2 text-[12.5px] text-red-200">
+              <div role="alert" className="flex min-w-0 items-start gap-2 rounded-lg border border-red-500/35 bg-red-500/12 px-3 py-2 text-[12.5px] text-red-200">
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                <span>{signMsgErr}</span>
+                <span className="min-w-0 break-words">{signMsgErr}</span>
               </div>
             )}
             {signMsgResult && (
-              <div role="status" className="grid gap-2 rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-3 font-mono text-[11px] text-emerald-200">
+              <div role="status" className="flex min-w-0 flex-col gap-2 rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-3 font-mono text-[11px] text-emerald-200">
                 <div className="flex items-center gap-1.5 font-sans text-[12px] font-semibold">
                   <CheckCircle2 className="h-4 w-4 shrink-0" />
                   Hardware Passkey signature verified
                 </div>
-                <div className="truncate">SHA-256: {signMsgResult.digestHex}</div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="truncate">Sig: {signMsgResult.sigHex}</span>
+                <div className="min-w-0 truncate">SHA-256: {signMsgResult.digestHex}</div>
+                <div className="flex min-w-0 items-center justify-between gap-2">
+                  <span className="min-w-0 flex-1 truncate">Sig: {signMsgResult.sigHex}</span>
                   <Button
                     size="sm"
                     variant="outline"
@@ -1405,24 +1405,24 @@ export function DemoPage({
               </DialogFooter>
             </div>
           ) : (
-            <div className="grid gap-4">
+            <div className="flex min-w-0 flex-col gap-4">
               {exportSuccess && (
-                <div role="status" className="flex items-center gap-2 rounded-lg border border-emerald-500/35 bg-emerald-500/12 px-3 py-2 text-[12.5px] text-emerald-200">
+                <div role="status" className="flex min-w-0 items-center gap-2 rounded-lg border border-emerald-500/35 bg-emerald-500/12 px-3 py-2 text-[12.5px] text-emerald-200">
                   <CheckCircle2 className="h-4 w-4 shrink-0" />
-                  <span>{exportSuccess}</span>
+                  <span className="min-w-0 break-words">{exportSuccess}</span>
                 </div>
               )}
               {exportErr && (
-                <div role="alert" className="flex items-center gap-2 rounded-lg border border-red-500/35 bg-red-500/12 px-3 py-2 text-[12.5px] text-red-200">
+                <div role="alert" className="flex min-w-0 items-center gap-2 rounded-lg border border-red-500/35 bg-red-500/12 px-3 py-2 text-[12.5px] text-red-200">
                   <AlertCircle className="h-4 w-4 shrink-0" />
-                  <span>{exportErr}</span>
+                  <span className="min-w-0 break-words">{exportErr}</span>
                 </div>
               )}
 
-              <div>
+              <div className="min-w-0">
                 <Label className="mb-1.5">NIST P-256 Public Key (On-Chain)</Label>
-                <div className="flex items-center justify-between gap-2 rounded-lg border border-white/[0.08] bg-[#0c0e14] px-3 py-2 font-mono text-[11.5px] text-[#e2e8f0]">
-                  <span className="truncate">{localCred?.pubKey || "Stored on-chain"}</span>
+                <div className="flex min-w-0 items-center justify-between gap-2 rounded-lg border border-white/[0.08] bg-[#0c0e14] px-3 py-2 font-mono text-[11.5px] text-[#e2e8f0]">
+                  <span className="min-w-0 flex-1 truncate">{localCred?.pubKey || "Stored on-chain"}</span>
                   {localCred?.pubKey && (
                     <Button
                       size="sm"
@@ -1440,17 +1440,17 @@ export function DemoPage({
                 </div>
               </div>
 
-              <div>
+              <div className="min-w-0">
                 <Label className="mb-1.5">Exportable Ed25519 Private Keys</Label>
                 {Object.keys(localSessionKeys).length === 0 ? (
                   <div className="rounded-lg border border-dashed border-white/[0.1] bg-[#0c0e14] p-3 text-[12px] text-[#94a3b8]">
                     No delegated Ed25519 keys yet. Create one in the Sessions tab to export a portable Ed25519 private key.
                   </div>
                 ) : (
-                  <div className="grid max-h-36 gap-2 overflow-y-auto">
+                  <div className="flex max-h-36 min-w-0 flex-col gap-2 overflow-y-auto">
                     {Object.entries(localSessionKeys).map(([kId, pair]) => (
-                      <div key={kId} className="flex items-center justify-between gap-2 rounded-lg border border-white/[0.08] bg-[#0c0e14] px-3 py-2 font-mono text-[11px]">
-                        <div className="min-w-0">
+                      <div key={kId} className="flex min-w-0 items-center justify-between gap-2 rounded-lg border border-white/[0.08] bg-[#0c0e14] px-3 py-2 font-mono text-[11px]">
+                        <div className="min-w-0 flex-1">
                           <div className="font-semibold text-white">{kId}</div>
                           <div className="truncate text-amber-300/90">{pair.privHex}</div>
                         </div>
