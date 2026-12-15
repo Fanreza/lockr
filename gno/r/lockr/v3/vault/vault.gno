@@ -108,6 +108,7 @@ func resetVault() {
 	nextAccountSeq = 1
 	totalTxCount = 0
 	totalVolUgnot = 0
+	resetPolicyState()
 }
 
 func getAccount(id string) (*Account, bool) {
@@ -542,6 +543,7 @@ func ExecuteTransfer(
 	if amountUgnot <= 0 {
 		panic("amount must be positive")
 	}
+	enforceAccountPolicy(acct.ID, toAddr, amountUgnot)
 	if acct.BalanceUgnot < amountUgnot {
 		panic("insufficient vault balance")
 	}
@@ -590,10 +592,14 @@ func ExecuteBatchTransfer(
 	recips, amts, normRecips, normAmts := parseStrictBatch(recipientsCSV, amountsCSV)
 	var total int64
 	for i := 0; i < len(amts); i++ {
+		enforceAccountPolicy(acct.ID, recips[i], amts[i])
 		if amts[i] > acct.BalanceUgnot-total {
 			panic("insufficient vault balance for batch")
 		}
 		total += amts[i]
+	}
+	if len(recips) > 0 {
+		enforceAccountPolicy(acct.ID, recips[0], total)
 	}
 
 	ch := batchTransferChallenge(acct.ID, acct.Nonce, normRecips, normAmts, memo)
@@ -767,6 +773,7 @@ func ExecuteSessionTransfer(
 	if amountUgnot <= 0 || amountUgnot > sk.MaxPerTx {
 		panic("amount exceeds session key per-tx limit")
 	}
+	enforceAccountPolicy(acct.ID, toAddr, amountUgnot)
 	if amountUgnot > sk.Allowance-sk.Spent {
 		panic("amount exceeds remaining session allowance")
 	}
@@ -947,7 +954,7 @@ func ApproveRecovery(cur realm, accountID string, newAlg int, newPubKeyHex strin
 	}
 
 	now := runtime.ChainHeight()
-	execAt := now + RecoveryDelayBlocks
+	execAt := now + effectiveRecoveryDelay(id)
 	acct.PendingRecovery = &RecoveryProposal{
 		NewAlg:           newAlg,
 		NewPubKeyHex:     canonHex,

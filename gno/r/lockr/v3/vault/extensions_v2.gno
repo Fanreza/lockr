@@ -131,6 +131,7 @@ func ExecuteLKRTransfer(
 	if amount <= 0 {
 		panic("amount must be positive")
 	}
+	enforceAccountPolicy(acct.ID, toAddr, 0)
 	ensureLKRBalances()
 	curLKR := getLKR(id)
 	if curLKR < amount {
@@ -261,6 +262,7 @@ func ExecuteTransferWithRelayerFee(
 	if amountUgnot <= 0 || relayerFeeUgnot < 0 {
 		panic("invalid transfer or relayer fee amount")
 	}
+	enforceAccountPolicy(acct.ID, toAddr, amountUgnot)
 	totalDebit := amountUgnot + relayerFeeUgnot
 	if totalDebit < amountUgnot || acct.BalanceUgnot < totalDebit {
 		panic("insufficient vault balance for transfer + relayer fee")

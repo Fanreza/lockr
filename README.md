@@ -29,9 +29,17 @@ Lockr turns Apple TouchID, FaceID, Windows Hello, Android Keystore, and YubiKey 
 - **`gno/p/lockr/v2/webauthn`**: W3C WebAuthn / FIDO2 `authenticatorData` + `clientDataJSON` parser with strict `rpIdHash`, `origin`, `crossOrigin: false`, `UP`/`UV` flags, and monotonic `signCount` anti-cloning.
 - **`gno/p/lockr/v3/avl`**: Deterministic zero-dependency self-balancing `O(log N)` AVL tree.
 - **`gno/r/lockr/v2/lkr_token`**: Standard GRC20 token (`LKR`, 6 decimals) with `Faucet` for live Passkey token transfers.
-- **`gno/r/lockr/v3/vault`**: AVL-backed Passkey Smart Account vault supporting `CreateAccount`, `ExecuteTransfer`, `ExecuteLKRTransfer`, `ExecuteBatchTransfer`, `AddSessionKey`, `ExecuteSessionTransfer`, `RevokeSessionKey`, `ConfigureGuardians`, `ApproveRecovery`, `ExecuteRecovery`, `ExecuteTransferWithRelayerFee`, and universal cross-realm `AuthorizeAction`.
-- **`web/`**: React 19 + Tailwind v4 + `@noble/ed25519` 5-tab Passkey workbench (`Create`, `Send`, `Batch`, `Sessions`, `Guardians`), Developer Console, multi-RPC failover, and serverless 9-action gasless relayer (`web/api/relay.mjs`).
+- **`gno/r/lockr/v3/vault`**: AVL-backed Passkey Smart Account vault supporting `CreateAccount`, `ExecuteTransfer`, `ExecuteLKRTransfer`, `ExecuteBatchTransfer`, `AddSessionKey`, `ExecuteSessionTransfer`, `RevokeSessionKey`, **trustless on-chain Policy Engine (`SetAccountPolicy`, `CheckTransferPolicy`, `GetAccountPolicyJSON` enforcing `MaxPerTxUgnot`, `Allowlist`, `Denylist`, emergency `Paused`, and chain-aware `17280`-block Mainnet `RecoveryDelayBlocks`)**, `ConfigureGuardians`, `ApproveRecovery`, `ExecuteRecovery`, `ExecuteTransferWithRelayerFee`, and universal cross-realm `AuthorizeAction`.
+- **`web/`**: React 19 + Tailwind v4 + `@noble/ed25519` 2-Column Interactive Playground, multi-app Developer Console, 14-page Docs portal, multi-RPC failover, and serverless 9-action gasless relayer (`web/api/relay.mjs`).
 - **`packages/sdk`, `packages/cli` & `packages/mcp`**: Zero-dependency `@lockr/sdk`, `@lockr/cli`, and 7-tool `@lockr/mcp` stdio server.
+
+## Hybrid Gas & Security Model (Mainnet-Ready)
+
+| Operation | Cryptographic Primitive | Measured Gas | Why It Works on Mainnet |
+| :--- | :--- | :---: | :--- |
+| **Root / High-Value / Policy / Recovery** | Hardware Passkey (NIST P-256 Split-Comb + Montgomery inversion) | `~431M gas` (**5.96x** vs naive Jacobian) | Used only for account activation, policy updates, guardian setup, and high-value root actions. 100% hardware-backed, zero centralized OAuth dependency. |
+| **Daily dApp & AI Agent Transactions** | Delegated Ed25519 Session Key (`ExecuteSessionTransfer`) | **`~8M gas`** (**50x cheaper**) | Zero biometric prompts, bounded on-chain by `MaxPerTx`, `Allowance`, `ExpiryHeight`, and owner's `SetAccountPolicy` guardrails. |
+| **Emergency & Recovery Protection** | On-Chain Policy Engine + Timelocked 2-of-N Guardians | `O(log N)` AVL | `SetAccountPolicy` enforces `MaxPerTx`, allowlist, denylist, and instant `Paused` freeze on-chain; `gnoland-1` defaults to `17280`-block (~24h) recovery timelock. |
 
 ---
 
