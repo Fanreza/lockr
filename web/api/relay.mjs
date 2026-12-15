@@ -149,7 +149,8 @@ function setCors(req, res) {
   if (
     origin &&
     (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin) ||
-      /^https:\/\/[a-z0-9.-]+\.vercel\.app$/i.test(origin))
+      /^https:\/\/[a-z0-9.-]+\.vercel\.app$/i.test(origin) ||
+      /^https:\/\/([a-z0-9-]+\.)?aethereal\.top$/i.test(origin))
   ) {
     res.setHeader("Access-Control-Allow-Origin", origin);
     res.setHeader("Vary", "Origin");

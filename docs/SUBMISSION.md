@@ -3,10 +3,10 @@
 **Lockr** is non-custodial Passkey smart account and account abstraction infrastructure built natively in pure Gno for Gno.land.
 Any application can onboard users with Apple TouchID, FaceID, Windows Hello, Android Keystore, or YubiKey hardware biometrics using pure-Gno **NIST P-256 (`secp256r1`)** and **Ed25519** W3C WebAuthn verification, with **zero browser extensions**, **zero seed phrases**, and **zero upfront gas**.
 
-- **Web App:** https://lockr-kappa.vercel.app/
-- **Live Passkey Demo (`onyx-1`):** https://lockr-kappa.vercel.app/demo
-- **Developer Console:** https://lockr-kappa.vercel.app/dashboard
-- **Documentation:** https://lockr-kappa.vercel.app/docs
+- **Web App:** https://lockr.aethereal.top/
+- **Live Passkey Demo (`onyx-1`):** https://lockr.aethereal.top/demo
+- **Developer Console:** https://lockr.aethereal.top/dashboard
+- **Documentation:** https://lockr.aethereal.top/docs
 - **Source Code:** https://github.com/Fanreza/lockr
 
 ## The Problem
