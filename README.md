@@ -12,8 +12,8 @@ Lockr turns Apple TouchID, FaceID, Windows Hello, Android Keystore, and YubiKey 
 - **Interactive 2-Column Playground:** [https://lockr.aethereal.top/demo](https://lockr.aethereal.top/demo)
 - **Developer Console:** [https://lockr.aethereal.top/dashboard](https://lockr.aethereal.top/dashboard)
 - **Documentation (14 Guides):** [https://lockr.aethereal.top/docs](https://lockr.aethereal.top/docs)
-- **On-Chain Vault (`onyx-1` `v3`):** [`gno.land/r/g19uas8z74emcj524csnt8ldpnwu2nltfa67t97x/lockr/v3/vault`](https://gnoweb.onyx.testnets.gno.land/r/g19uas8z74emcj524csnt8ldpnwu2nltfa67t97x/lockr/v3/vault) (Block `#1858267`)
-- **On-Chain AVL (`onyx-1` `v3`):** [`gno.land/p/g19uas8z74emcj524csnt8ldpnwu2nltfa67t97x/lockr/v3/avl`](https://gnoweb.onyx.testnets.gno.land/p/g19uas8z74emcj524csnt8ldpnwu2nltfa67t97x/lockr/v3/avl) (Block `#1858266`)
+- **On-Chain Vault (`onyx-1` `v3`):** [`gno.land/r/g19uas8z74emcj524csnt8ldpnwu2nltfa67t97x/lockr/v3/vault`](https://onyx.testnets.gno.land/r/g19uas8z74emcj524csnt8ldpnwu2nltfa67t97x/lockr/v3/vault) (Block `#1858267`)
+- **On-Chain AVL (`onyx-1` `v3`):** [`gno.land/p/g19uas8z74emcj524csnt8ldpnwu2nltfa67t97x/lockr/v3/avl`](https://onyx.testnets.gno.land/p/g19uas8z74emcj524csnt8ldpnwu2nltfa67t97x/lockr/v3/avl) (Block `#1858266`)
 
 ## Product Preview
 
