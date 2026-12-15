@@ -6,6 +6,15 @@
 
 Lockr turns Apple TouchID, FaceID, Windows Hello, Android Keystore, and YubiKey into native non-custodial Gno.land Smart Accounts with `O(log N)` AVL state, GNOT and GRC20 custody, atomic batch transfers, scoped Ed25519 session keys, timelocked 2-of-N guardian recovery, universal cross-realm `AuthorizeAction`, and a 4-second gasless relayer.
 
+## Live Links
+
+- **Production App:** [https://lockr.aethereal.top/](https://lockr.aethereal.top/)
+- **Interactive 2-Column Playground:** [https://lockr.aethereal.top/demo](https://lockr.aethereal.top/demo)
+- **Developer Console:** [https://lockr.aethereal.top/dashboard](https://lockr.aethereal.top/dashboard)
+- **Documentation (14 Guides):** [https://lockr.aethereal.top/docs](https://lockr.aethereal.top/docs)
+- **On-Chain Vault (`onyx-1` `v3`):** [`gno.land/r/g19uas8z74emcj524csnt8ldpnwu2nltfa67t97x/lockr/v3/vault`](https://gnoweb.onyx.testnets.gno.land/r/g19uas8z74emcj524csnt8ldpnwu2nltfa67t97x/lockr/v3/vault) (Block `#1858267`)
+- **On-Chain AVL (`onyx-1` `v3`):** [`gno.land/p/g19uas8z74emcj524csnt8ldpnwu2nltfa67t97x/lockr/v3/avl`](https://gnoweb.onyx.testnets.gno.land/p/g19uas8z74emcj524csnt8ldpnwu2nltfa67t97x/lockr/v3/avl) (Block `#1858266`)
+
 ## Product Preview
 
 | Passkey Smart Account | Scoped Ed25519 Sessions | 2-of-N Social Recovery | Developer Console |
