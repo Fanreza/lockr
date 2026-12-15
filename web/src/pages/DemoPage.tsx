@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { toast as sonnerToast } from "sonner";
-import { AlertCircle, Check, CheckCircle2, Copy, Download, FileSignature, KeyRound, Loader2 } from "lucide-react";
+import { AlertCircle, Check, CheckCircle2, Code2, Copy, Download, ExternalLink, FileSignature, KeyRound, Loader2, Shield, Sparkles, Terminal } from "lucide-react";
 import * as ed from "@noble/ed25519";
 import { BrandMark } from "@/components/BrandMark";
 import { Button } from "@/components/ui/button";
@@ -715,25 +715,141 @@ export function DemoPage({
     }
   };
 
+  const activePolicies = (app?.policies || []).filter((p) => p.active);
+  const gasEnabled = app?.gasPolicy?.enabled ?? true;
+  const originList = app?.allowedOrigins || [];
+  const originAllowed = originList.length === 0 || originList.includes(location.origin);
+
+  const liveSdkSnippet = (() => {
+    const h = selected || handleInput || "alice";
+    if (tab === "create") {
+      return `import { LockrApp } from "@lockr/sdk";
+
+const lockr = new LockrApp({ appId: "${app?.id || "lk_live_demo"}" });
+// 1 biometric tap -> NIST P-256 Passkey + gasless smart account
+const wallet = await lockr.createPasskeyWallet({
+  handle: "${h}",
+  rpId: "${location.hostname}",
+  sponsorGas: true,
+});`;
+    }
+    if (tab === "sign") {
+      return asset === "lkr"
+        ? `// Gasless GRC20 LKR transfer verified on-chain via NIST P-256
+const tx = await lockr.transferGRC20({
+  accountId: "${h}",
+  token: "LKR",
+  to: "${recipientInput || "g1akeqsvhucjt8gf5yupyzjxsjd29wv8fayng37c"}",
+  amount: "${amountInput || "10"}",
+  memo: "${memoInput || "reader-reward"}",
+});`
+        : `// Gasless Native GNOT transfer (0 GNOT gas paid by user)
+const tx = await lockr.transfer({
+  accountId: "${h}",
+  to: "${recipientInput || "g1akeqsvhucjt8gf5yupyzjxsjd29wv8fayng37c"}",
+  amountGnot: "${amountInput || "0.1"}",
+  memo: "${memoInput || "creator-tip"}",
+});`;
+    }
+    if (tab === "batch") {
+      return `// Atomic multi-recipient payout in 1 Passkey signature
+const tx = await lockr.batchTransfer({
+  accountId: "${h}",
+  recipients: [
+    { to: "${batchRows[0]?.to || "g1akeq..."}", amountGnot: "${batchRows[0]?.amount || "0.05"}" },
+    { to: "${batchRows[1]?.to || "g1jg8m..."}", amountGnot: "${batchRows[1]?.amount || "0.05"}" },
+  ],
+});`;
+    }
+    if (tab === "sessions") {
+      return `// Scoped Ed25519 Session Key -> instant 1-click zero-Passkey txs
+await lockr.authorizeSession({
+  accountId: "${h}",
+  keyId: "${sessionKeyId || "bot_demo"}",
+  maxPerTxGnot: ${Number(sessionMaxPerTx || "0.1")},
+  allowanceGnot: ${Number(sessionAllowance || "0.2")},
+});
+// Zero biometric prompt while within on-chain cap
+await lockr.executeSessionTransfer({ keyId: "${sessionKeyId || "bot_demo"}", amountGnot: 0.05 });`;
+    }
+    return `// 2-of-N Social Recovery + Cross-Realm Passkey Authorization
+await lockr.configureGuardians({
+  accountId: "${h}",
+  threshold: 2,
+  guardians: ["g1akeq...", "g1jg8m..."],
+});
+await lockr.authorizeAction({
+  accountId: "${h}",
+  scope: "${authScope || "dao.vote"}",
+  payload: "${authPayload || "prop42:yes"}",
+});`;
+  })();
+
+  const applyPreset = (kind: "tip" | "lkr" | "batch" | "session" | "guardians") => {
+    const BOB = "g1akeqsvhucjt8gf5yupyzjxsjd29wv8fayng37c";
+    const CAROL = "g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5";
+    if (kind === "tip") {
+      setTab("sign");
+      setAsset("gnot");
+      setRecipientInput(BOB);
+      setAmountInput("0.1");
+      setMemoInput("creator-tip");
+    } else if (kind === "lkr") {
+      setTab("sign");
+      setAsset("lkr");
+      setRecipientInput(BOB);
+      setAmountInput("10");
+      setMemoInput("reader-reward");
+    } else if (kind === "batch") {
+      setTab("batch");
+      setBatchRows([
+        { to: BOB, amount: "0.05" },
+        { to: CAROL, amount: "0.05" },
+      ]);
+      setBatchMemo("coauthor-split");
+    } else if (kind === "session") {
+      setTab("sessions");
+      setSessionKeyId("autotip_bot");
+      setSessionBlocks("5000");
+      setSessionMaxPerTx("0.1");
+      setSessionAllowance("0.2");
+      setSessTo(BOB);
+      setSessAmt("0.05");
+    } else {
+      setTab("guardians");
+      setGuardiansInput(`${BOB},${CAROL}`);
+      setAuthScope("dao.vote");
+      setAuthPayload("prop42:yes");
+    }
+  };
+
   return (
     <div
-      className="min-h-screen bg-[#090a0f] text-[#fafafb]"
+      className="min-h-screen overflow-x-clip bg-[#090a0f] text-[#fafafb]"
       style={{
         backgroundImage:
-          "radial-gradient(640px 300px at 50% 0%, rgba(99, 102, 241, 0.16), transparent 70%)",
+          "radial-gradient(760px 340px at 35% 0%, rgba(99, 102, 241, 0.16), transparent 70%)",
       }}
     >
       <header className="border-b border-white/[0.08] bg-[#090a0f]/85 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-[960px] items-center justify-between px-6 py-3.5">
-          <button
-            type="button"
-            onClick={() => navigate("/")}
-            className="inline-flex cursor-pointer items-center gap-2.5 font-[Plus_Jakarta_Sans] text-[16.5px] font-bold tracking-[-0.02em] text-white"
-          >
-            <BrandMark size={22} />
-            <span>{appName}</span>
-          </button>
-          <div className="flex items-center gap-5 text-[13px] font-medium text-[#94a3b8]">
+        <div className="mx-auto flex max-w-[1280px] items-center justify-between px-5 py-3.5">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => navigate("/")}
+              className="inline-flex cursor-pointer items-center gap-2.5 font-[Plus_Jakarta_Sans] text-[16.5px] font-bold tracking-[-0.02em] text-white"
+            >
+              <BrandMark size={22} />
+              <span>{appName}</span>
+            </button>
+            <span className="hidden rounded-md border border-[#6366f1]/35 bg-[#6366f1]/15 px-2 py-0.5 font-mono text-[11px] font-semibold text-[#a5b4fc] sm:inline-block">
+              Interactive Playground
+            </span>
+          </div>
+          <div className="flex items-center gap-4 text-[13px] font-medium text-[#94a3b8]">
+            <button type="button" onClick={() => navigate("/docs")} className="hidden cursor-pointer hover:text-white sm:inline-block">
+              Docs
+            </button>
             <button type="button" onClick={() => navigate("/dashboard")} className="cursor-pointer hover:text-white">
               Dashboard
             </button>
@@ -744,20 +860,47 @@ export function DemoPage({
         </div>
       </header>
 
-      <main className="mx-auto max-w-[600px] px-5 pt-10 pb-16">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3 text-[12.5px] text-[#94a3b8]">
-          <span className="font-mono">
-            {appName} · {accounts.length} {accounts.length === 1 ? "wallet" : "wallets"} in this browser
-          </span>
-          <a
-            href={selected ? `${GNOWEB_VAULT_URL}:${selected}` : GNOWEB_VAULT_URL}
-            target="_blank"
-            rel="noreferrer"
-            className="font-mono text-[#818cf8] hover:text-white"
-          >
-            Inspect on gnoweb →
-          </a>
-        </div>
+      <div className="mx-auto grid max-w-[1280px] grid-cols-1 gap-7 px-5 pt-7 pb-16 lg:grid-cols-12">
+        <main className="min-w-0 lg:col-span-7">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3 text-[12.5px] text-[#94a3b8]">
+            <span className="font-mono">
+              {appName} · {accounts.length} {accounts.length === 1 ? "wallet" : "wallets"} in this browser
+            </span>
+            <a
+              href={selected ? `${GNOWEB_VAULT_URL}:${selected}` : GNOWEB_VAULT_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="font-mono text-[#818cf8] hover:text-white"
+            >
+              Inspect on gnoweb →
+            </a>
+          </div>
+
+          {/* 1-Click Realistic Product Scenarios for Judges */}
+          <div className="mb-4 flex flex-wrap items-center gap-1.5">
+            <span className="mr-1 inline-flex items-center gap-1 text-[11.5px] font-medium text-[#94a3b8]">
+              <Sparkles className="h-3.5 w-3.5 text-[#818cf8]" />
+              Try scenario:
+            </span>
+            {(
+              [
+                ["tip", "Tip Creator (0.10 GNOT)"],
+                ["lkr", "Send 10 LKR Reward"],
+                ["batch", "Split 2-Author Batch"],
+                ["session", "1-Click Auto-Tip"],
+                ["guardians", "2-of-2 Recovery"],
+              ] as const
+            ).map(([k, lbl]) => (
+              <button
+                key={k}
+                type="button"
+                onClick={() => applyPreset(k)}
+                className="cursor-pointer rounded-lg border border-white/[0.1] bg-[#11131a] px-2.5 py-1 text-[11.5px] font-medium text-[#cbd5e1] transition-colors hover:border-[#6366f1]/50 hover:text-white"
+              >
+                {lbl}
+              </button>
+            ))}
+          </div>
 
         <div className="mb-4 flex flex-wrap gap-1.5">
           {accounts.map((h) => (
@@ -1230,27 +1373,119 @@ export function DemoPage({
             )}
           </div>
         </section>
+      </main>
 
-        {accountData?.audit && accountData.audit.length > 0 && (
-          <section className="mt-5 rounded-[16px] border border-white/[0.08] bg-[#11131a] p-5">
-            <div className="mb-3 flex items-center justify-between text-[13px]">
-              <span className="font-semibold text-white">Live On-Chain Audit Log ({selected}.gno)</span>
-              <span className="font-mono text-[11.5px] text-[#94a3b8]">{accountData.audit.length} events</span>
+      {/* Right Column: Live Developer X-Ray & On-Chain Inspector */}
+      <aside className="min-w-0 space-y-4 lg:col-span-5">
+        {/* 1. Live Policy & Gasless Guardrails */}
+        <section className="rounded-2xl border border-white/[0.09] bg-[#11131a] p-5">
+          <div className="mb-3 flex items-center justify-between">
+            <div className="flex items-center gap-2 text-[13.5px] font-semibold text-white">
+              <Shield className="h-4 w-4 text-[#818cf8]" />
+              <span>Live Guardrails &amp; Sponsorship</span>
             </div>
+            <span
+              className={`rounded-md px-2 py-0.5 font-mono text-[11px] font-semibold ${
+                status?.err
+                  ? "border border-red-500/35 bg-red-500/15 text-red-300"
+                  : status?.txHash
+                  ? "border border-emerald-500/35 bg-emerald-500/15 text-emerald-300"
+                  : "border border-white/[0.1] bg-white/[0.04] text-[#94a3b8]"
+              }`}
+            >
+              {status?.err ? "BLOCKED" : status?.txHash ? "VERIFIED" : "READY"}
+            </span>
+          </div>
+          <div className="grid grid-cols-2 gap-2.5 text-[12px]">
+            <div className="rounded-xl border border-white/[0.07] bg-[#0c0e14] p-3">
+              <div className="text-[11px] text-[#94a3b8]">Gas Paid by User</div>
+              <div className="mt-1 font-mono font-semibold text-emerald-300">
+                {gasEnabled ? "0.00 GNOT (Sponsored)" : "Paused in Console"}
+              </div>
+            </div>
+            <div className="rounded-xl border border-white/[0.07] bg-[#0c0e14] p-3">
+              <div className="text-[11px] text-[#94a3b8]">Allowed Origin</div>
+              <div className={`mt-1 truncate font-mono font-semibold ${originAllowed ? "text-emerald-300" : "text-red-300"}`}>
+                {originAllowed ? location.host : "Origin Blocked"}
+              </div>
+            </div>
+            <div className="rounded-xl border border-white/[0.07] bg-[#0c0e14] p-3">
+              <div className="text-[11px] text-[#94a3b8]">Active Policies</div>
+              <div className="mt-1 font-mono font-semibold text-white">
+                {activePolicies.length} {activePolicies.length === 1 ? "rule" : "rules"} enforced
+              </div>
+            </div>
+            <div className="rounded-xl border border-white/[0.07] bg-[#0c0e14] p-3">
+              <div className="text-[11px] text-[#94a3b8]">Cryptographic Curve</div>
+              <div className="mt-1 font-mono font-semibold text-white">
+                {tab === "sessions" ? "Ed25519 / NIST P-256" : "NIST P-256 (-7)"}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* 2. Live Dynamic @lockr/sdk Code */}
+        <section className="rounded-2xl border border-white/[0.09] bg-[#11131a] p-5">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-[13.5px] font-semibold text-white">
+              <Code2 className="h-4 w-4 text-[#818cf8]" />
+              <span>Live @lockr/sdk Code</span>
+            </div>
+            <button
+              type="button"
+              onClick={async () => {
+                await navigator.clipboard.writeText(liveSdkSnippet);
+                setCopiedKeyId("sdk_snip");
+                setTimeout(() => setCopiedKeyId(null), 1100);
+              }}
+              className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-white/[0.1] bg-[#0c0e14] px-2.5 py-1 text-[11px] font-medium text-[#cbd5e1] hover:text-white"
+            >
+              {copiedKeyId === "sdk_snip" ? <Check className="h-3 w-3 text-emerald-300" /> : <Copy className="h-3 w-3" />}
+              <span>{copiedKeyId === "sdk_snip" ? "Copied" : "Copy"}</span>
+            </button>
+          </div>
+          <pre className="overflow-x-auto rounded-xl border border-white/[0.07] bg-[#0c0e14] p-3.5 font-mono text-[11.5px] leading-[1.65] text-[#cbd5e1]">
+            {liveSdkSnippet}
+          </pre>
+        </section>
+
+        {/* 3. Live On-Chain Audit Log */}
+        <section className="rounded-2xl border border-white/[0.09] bg-[#11131a] p-5">
+          <div className="mb-3 flex items-center justify-between gap-2 text-[13px]">
+            <div className="flex items-center gap-2 font-semibold text-white">
+              <Terminal className="h-4 w-4 text-[#818cf8]" />
+              <span>Live On-Chain Audit Log {selected ? `(${selected}.gno)` : ""}</span>
+            </div>
+            <a
+              href={selected ? `${GNOWEB_VAULT_URL}:${selected}` : GNOWEB_VAULT_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 font-mono text-[11.5px] text-[#818cf8] hover:text-white"
+            >
+              <span>{accountData?.audit?.length || 0} events</span>
+              <ExternalLink className="h-3 w-3" />
+            </a>
+          </div>
+          {accountData?.audit && accountData.audit.length > 0 ? (
             <div className="divide-y divide-white/[0.06]">
               {accountData.audit.slice(-6).reverse().map((ev, i) => (
-                <div key={`${ev.height}-${ev.action}-${i}`} className="flex items-start justify-between gap-3 py-2.5 text-[12.5px]">
-                  <div className="min-w-0">
+                <div key={`${ev.height}-${ev.action}-${i}`} className="flex items-start justify-between gap-3 py-2.5 text-[12px]">
+                  <div className="min-w-0 flex-1">
                     <div className="font-mono font-medium text-white">{ev.action}</div>
                     <div className="truncate text-[#94a3b8]">{ev.detail}</div>
                   </div>
-                  <span className="shrink-0 font-mono text-[11.5px] text-[#64748b]">#{ev.height}</span>
+                  <span className="shrink-0 font-mono text-[11px] text-[#64748b]">#{ev.height}</span>
                 </div>
               ))}
             </div>
-          </section>
-        )}
-      </main>
+          ) : (
+            <div className="rounded-xl border border-dashed border-white/[0.1] bg-[#0c0e14] p-4 text-[12px] text-[#94a3b8]">
+              Create a Passkey smart account on the left to stream live on-chain receipts, nonces, and WebAuthn proofs from {CHAIN_ID}.
+            </div>
+          )}
+        </section>
+      </aside>
+      </div>
 
       {/* shadcn Modal: Sign Arbitrary Message with Hardware Passkey */}
       <Dialog
