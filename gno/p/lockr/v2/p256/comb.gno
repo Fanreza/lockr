@@ -63,12 +63,12 @@ func BuildCombTable(qxBytes, qyBytes []byte) (*CombTable, bool) {
 
 	// Step 1: Compute 2^(32*k)*Q for k = 1..7 in Jacobian, then batch-convert to affine (1 feInv).
 	jBasis := make([]jPoint, 7)
-	cur := jPoint{x: qx, y: qy, z: feOne}
+	acc := jPoint{x: qx, y: qy, z: feOne}
 	for b := 0; b < 7; b++ {
 		for i := 0; i < 32; i++ {
-			cur = doubleJacobian(cur)
+			acc = doubleJacobian(acc)
 		}
-		jBasis[b] = cur
+		jBasis[b] = acc
 	}
 	affBasis, ok := batchJacobianToAffine(jBasis)
 	if !ok {

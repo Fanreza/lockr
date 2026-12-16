@@ -43,26 +43,49 @@ function loadPrivKeyHex() {
   throw new Error("Missing LOCKR_PRIVKEY env var (64-char hex).");
 }
 
-function loadMemFiles(dir) {
+function loadMemFiles(dir, rewriteMap = null) {
   return fs
     .readdirSync(dir)
     .filter((n) => (n.endsWith(".gno") || n === "gnomod.toml") && !n.endsWith("_test.gno"))
     .sort()
-    .map((name) => ({ name, body: fs.readFileSync(path.join(dir, name), "utf8") }));
+    .map((name) => {
+      let body = fs.readFileSync(path.join(dir, name), "utf8");
+      if (rewriteMap) {
+        for (const [from, to] of rewriteMap) {
+          body = body.split(from).join(to);
+        }
+      }
+      return { name, body };
+    });
 }
 
-async function deployPkg(wallet, name, pkgPath, dir) {
-  const files = loadMemFiles(dir);
-  const res = await wallet.deployPackage(
-    { name, path: pkgPath, files },
-    TransactionEndpoint.BROADCAST_TX_COMMIT,
-    undefined,
-    new Map([["ugnot", 25_000_000]]),
-    { gas_wanted: 150_000_000n, gas_fee: "10000000ugnot" }
-  );
-  const err = res?.check_tx?.ResponseBase?.Error || res?.deliver_tx?.ResponseBase?.Error;
-  if (err) throw new Error(`Deploy ${pkgPath} failed: ${JSON.stringify(err)}`);
-  console.log(`  DEPLOY OK ${pkgPath} | height=${res?.height} | gas=${res?.deliver_tx?.GasUsed} | hash=${res?.hash}`);
+async function deployPkg(wallet, name, pkgPath, dir, rewriteMap = null) {
+  const files = loadMemFiles(dir, rewriteMap);
+  for (const gasFee of ["200000ugnot", "1000000ugnot", "5000000ugnot"]) {
+    const res = await wallet.deployPackage(
+      { name, path: pkgPath, files },
+      TransactionEndpoint.BROADCAST_TX_COMMIT,
+      undefined,
+      new Map([["ugnot", 35_000_000]]),
+      { gas_wanted: 150_000_000n, gas_fee: gasFee }
+    );
+    const err = res?.check_tx?.ResponseBase?.Error || res?.deliver_tx?.ResponseBase?.Error;
+    if (!err) {
+      console.log(`  DEPLOY OK ${pkgPath} | fee=${gasFee} | height=${res?.height} | gas=${res?.deliver_tx?.GasUsed} | hash=${res?.hash}`);
+      return;
+    }
+    const errStr = JSON.stringify(err);
+    if (errStr.includes("already exists") || errStr.includes("PkgExistError")) {
+      console.log(`  SKIP (already exists) ${pkgPath}`);
+      return;
+    }
+    if (errStr.includes("InsufficientFee") || errStr.includes("min_gas_price") || errStr.includes("gas_fee")) {
+      console.log(`  RETRY ${pkgPath} with higher fee (rejected ${gasFee})`);
+      continue;
+    }
+    throw new Error(`Deploy ${pkgPath} failed: ${errStr}`);
+  }
+  throw new Error(`Deploy ${pkgPath} failed after fee retries`);
 }
 
 async function main() {
@@ -77,6 +100,18 @@ async function main() {
   }
 
   console.log(`=== DEPLOYING LOCKR TO ${network} (${cfg.rpcUrl}) as ${addr} ===`);
+  if (args.includes("--v4")) {
+    const rw = [
+      [`/lockr/v2/p256`, `/lockr/v4/p256`],
+      [`/lockr/v2/webauthn`, `/lockr/v4/webauthn`],
+      [`/lockr/v3/vault`, `/lockr/v4/vault`],
+    ];
+    await deployPkg(wallet, "p256", `gno.land/p/${NAMESPACE}/lockr/v4/p256`, `${BASE}/p/lockr/v2/p256`, rw);
+    await deployPkg(wallet, "webauthn", `gno.land/p/${NAMESPACE}/lockr/v4/webauthn`, `${BASE}/p/lockr/v2/webauthn`, rw);
+    await deployPkg(wallet, "vault", `gno.land/r/${NAMESPACE}/lockr/v4/vault`, `${BASE}/r/lockr/v3/vault`, rw);
+    console.log(`Done! Inspect at ${cfg.gnowebUrl}/r/${NAMESPACE}/lockr/v4/vault`);
+    return;
+  }
   if (!onlyV3) {
     await deployPkg(wallet, "p256", `gno.land/p/${NAMESPACE}/lockr/v2/p256`, `${BASE}/p/lockr/v2/p256`);
     await deployPkg(wallet, "webauthn", `gno.land/p/${NAMESPACE}/lockr/v2/webauthn`, `${BASE}/p/lockr/v2/webauthn`);
