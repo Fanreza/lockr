@@ -92,29 +92,36 @@ export function getActiveApp(store: ConsoleStore): ConsoleApp | null {
   return store.apps.find((a) => a.id === store.activeAppId) || store.apps[0];
 }
 
-// Env-driven RPC client for Lockr on Gno.land (onyx-1 default, instant gnoland-1 switch)
+// Env-driven RPC client for Lockr on Gno.land (gnoland-1 Mainnet default)
 export const RPC =
-  (import.meta.env.VITE_GNO_RPC as string | undefined) || "https://rpc.onyx.testnets.gno.land";
+  (import.meta.env.VITE_GNO_RPC as string | undefined) || "https://rpc.gno.land:443";
 export const CHAIN_ID =
-  (import.meta.env.VITE_GNO_CHAIN_ID as string | undefined) || "onyx-1";
+  (import.meta.env.VITE_GNO_CHAIN_ID as string | undefined) || "gnoland-1";
 export const VAULT_PATH =
   (import.meta.env.VITE_VAULT_PATH as string | undefined) ||
-  "gno.land/r/g19uas8z74emcj524csnt8ldpnwu2nltfa67t97x/lockr/v3/vault";
-export const GNOWEB_VAULT_URL =
-  (import.meta.env.VITE_GNOWEB_URL as string | undefined) ||
-  "https://onyx.testnets.gno.land/r/g19uas8z74emcj524csnt8ldpnwu2nltfa67t97x/lockr/v3/vault";
+  "gno.land/r/g19uas8z74emcj524csnt8ldpnwu2nltfa67t97x/lockr/v4/vault";
+const rawGnoweb = (
+  (import.meta.env.VITE_GNOWEB_URL as string | undefined) || "https://gno.land"
+).replace(/\/+$/, "");
+export const GNOWEB_VAULT_URL = rawGnoweb.includes("/r/")
+  ? rawGnoweb
+  : `${rawGnoweb}/${VAULT_PATH.replace(/^gno\.land\//, "")}`;
 
 function getRpcCandidates(): string[] {
   const base = RPC.replace(/\/+$/, "");
-  if (base.includes("127.0.0.1") || base.includes("localhost")) {
+  if (
+    base.includes("127.0.0.1") ||
+    base.includes("localhost") ||
+    (base.includes("rpc.gno.land") && !base.includes("testnets"))
+  ) {
     return [base];
   }
   return Array.from(
     new Set([
       base,
+      "https://rpc.onyx.testnets.gno.land",
       "https://gnoland-testnet-rpc.itrocket.net",
       "https://gno.rpc.testnet.cumulo.me",
-      "https://rpc.onyx.testnets.gno.land",
     ])
   );
 }

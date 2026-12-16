@@ -7,16 +7,20 @@ async function loadGnoClient() {
   return gnoClientMod;
 }
 
-const CHAIN_ID = process.env.LOCKR_CHAIN_ID || "onyx-1";
-const RPC_URL = process.env.LOCKR_RPC_URL || "https://rpc.onyx.testnets.gno.land:443";
+const CHAIN_ID = process.env.LOCKR_CHAIN_ID || "gnoland-1";
+const RPC_URL = process.env.LOCKR_RPC_URL || "https://rpc.gno.land:443";
 const NAMESPACE = process.env.LOCKR_NAMESPACE || "g19uas8z74emcj524csnt8ldpnwu2nltfa67t97x";
-const VAULT_PATH = process.env.LOCKR_VAULT_PATH || `gno.land/r/${NAMESPACE}/lockr/v3/vault`;
+const VAULT_PATH = process.env.LOCKR_VAULT_PATH || `gno.land/r/${NAMESPACE}/lockr/v4/vault`;
 const TOKEN_PATH = process.env.LOCKR_TOKEN_PATH || `gno.land/r/${NAMESPACE}/lockr/v2/lkr_token`;
-const GNOWEB_BASE =
+const rawGnowebBase = (
   process.env.LOCKR_GNOWEB_BASE ||
   (CHAIN_ID === "gnoland-1"
-    ? `https://gno.land/r/${NAMESPACE}/lockr/v3/vault`
-    : `https://onyx.testnets.gno.land/r/${NAMESPACE}/lockr/v3/vault`);
+    ? `https://gno.land/r/${NAMESPACE}/lockr/v4/vault`
+    : `https://onyx.testnets.gno.land/r/${NAMESPACE}/lockr/v3/vault`)
+).replace(/\/+$/, "");
+const GNOWEB_BASE = rawGnowebBase.includes("/r/")
+  ? rawGnowebBase
+  : `${rawGnowebBase}/${VAULT_PATH.replace(/^gno\.land\//, "")}`;
 const SPONSOR_UGNOT = Math.max(0, Number(process.env.LOCKR_SPONSOR_UGNOT ?? "500000") || 0);
 const DAILY_CREATE_LIMIT = Math.max(1, Number(process.env.LOCKR_DAILY_CREATE_LIMIT ?? "50") || 50);
 const RATE_LIMIT_PER_MIN = Math.max(
